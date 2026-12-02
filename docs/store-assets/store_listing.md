@@ -24,7 +24,7 @@ Slide frothy root beer mugs across 4 retro soda bars. 100% offline, no ads.
 ### Full description (~1,720 / 4,000 chars)
 See `full_desc.txt`.
 
-### Release notes for `1.0.0 (1)` (~350 / 500 chars)
+### Release notes for `1.0.1 (2)`
 See `release_notes.txt`.
 
 ---

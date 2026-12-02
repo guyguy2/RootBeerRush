@@ -1,6 +1,2 @@
-Initial Google Play release of Root Beer Rush (v1.0.0):
-- 4-bar retro soda counter arcade action across 4 looping venues
-- Unshaken Can bonus round between venue transitions
-- Direct-Touch and Classic Arcade Pad controls plus keyboard support
-- 12 retro SFX, looping chiptune BGM, haptics, and Reduced Motion support
-- 100% offline with zero ads and zero data collection
+What's new in 1.0.1:
+- Upgraded all 17 arcade sound effects with 44.1 kHz physical-modeling DSP audio, stereo panning, pitch variation, and 3 glass shatter variants
