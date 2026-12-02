@@ -21,3 +21,15 @@ Repo-specific contracts for **Root Beer Rush** (`/Users/guy/dev/android/games/ro
 JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
   ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
+
+## Release and CI/CD (linked repos)
+- **CI/CD Hub:** `/Users/guy/dev/android/cicd` (`cicd/apps.json` alias `rootbeerrush`, [app-state.md](../../cicd/app-state.md), [release-log.md](../../cicd/release-log.md))
+- **GitHub Repo:** `https://github.com/guyguy2/RootBeerRush`
+- **Privacy Policy:** `https://guyguy2.github.io/RootBeerRush/privacy.html`
+- **Play Store:** `https://play.google.com/store/apps/details?id=com.happypuppy.rootbeerrush`
+- **Local CI & Release:**
+  ```bash
+  bash /Users/guy/dev/android/cicd/scripts/local-ci.sh --app rootbeerrush
+  bash /Users/guy/dev/android/cicd/scripts/local-release-internal.sh --app rootbeerrush --version-code auto
+  ```
+- **Emulator Targeting:** Always target `-s emulator-5564` with `-read-only` when running parallel `Pixel_10` instances; never use bare `adb` or install test builds on physical phones.

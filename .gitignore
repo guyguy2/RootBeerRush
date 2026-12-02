@@ -11,12 +11,17 @@ app/src/main/jniLibs/
 local.properties
 *.keystore
 *.jks
+*.p12
 keystore.properties
 google-services.json
 *service-account*.json
+.env*
+app/src/main/play/release-notes/
 
-# IDE & OS files
+# IDE, AI & OS files
 .idea/
+.claude/
+.gemini/
 *.iml
 .DS_Store
 captures/

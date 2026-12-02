@@ -1,0 +1,12 @@
+Root Beer Rush is a fast-paced 1980s retro-neon soda counter arcade game built for smooth touch play on Android.
+
+Step behind four busy root beer counters, pull the brass keg taps, and slide frothy mugs down the bar before thirsty patrons reach your end. Dash down the lanes to grab generous cash tips and catch sliding empty mugs before they crash!
+
+KEY FEATURES
+- Classic 4-bar arcade rush: Pour, slide, push back patrons out the swinging doors, and catch returning empty mugs (+100 pts) before they fall off the counter.
+- Tips and Stage Show risk-reward: Grabbing +1,500 pt tips launches a distracting stage show that freezes advancing patrons in place - just remember distracted customers will not catch your mugs until the show wraps up!
+- Four looping themed venues: Advance through the Root Beer Saloon, Varsity Soda Diner, Neon Punk Club, and Astro Cantina with escalating wave speeds and multi-drink patrons.
+- Unshaken Can bonus round: Between venues, keep your eyes on the 1 unshaken soda can out of 6 across the trickster's shuffle for +3,000 bonus points with zero life penalty on a miss.
+- Mobile-first dual controls: Play with Direct-Touch (tap right-side kegs to jump and pour, tap or drag lanes to dash) or switch in Settings to Classic Arcade Pad (4-way D-pad + POUR button), plus full hardware keyboard support.
+- Retro audio, haptics, and accessibility: 12 normalized arcade sound effects, a looping 135 BPM chiptune ragtime soundtrack, optional haptic feedback, and Reduced Motion support (honoring both Android system settings and an in-game toggle).
+- Lightweight and respectful: 100% offline, zero ads, zero tracking, zero accounts, and instant startup.

@@ -1,6 +1,9 @@
 # Root Beer Rush (Android / libGDX 1.14.2)
 
-A family-friendly 1980s retro-neon **Tapper** arcade game for Android built in Kotlin with **libGDX 1.14.2** (~4.6 MB R8-minified release APK, 60 FPS, 16 KB ELF page aligned, `targetSdk = 36`).
+A family-friendly 1980s retro-neon soda counter arcade game for Android built in Kotlin with **libGDX 1.14.2** (~4.6 MB R8-minified release APK, 60 FPS, 16 KB ELF page aligned, `targetSdk = 36`).
+
+- **Google Play:** [Root Beer Rush on Google Play](https://play.google.com/store/apps/details?id=com.happypuppy.rootbeerrush)
+- **Privacy Policy:** [Privacy Policy](https://guyguy2.github.io/RootBeerRush/privacy.html) (100% offline, zero ads, zero data collected)
 
 ## Screenshots
 
@@ -76,6 +79,10 @@ adb -s emulator-5564 shell am start -W -n com.happypuppy.rootbeerrush/.AndroidLa
 - **Build:** Android Gradle Plugin `9.5.2`, Gradle `9.9.2`, R8 minification + resource shrinking, 16 KB ELF aligned `arm64-v8a` & `x86_64`
 - **Testing:** JUnit `4.13.2` (21 JVM simulation & bonus-round unit tests)
 
+## Privacy
+
+Root Beer Rush runs 100% offline, requests no `INTERNET` permission, and contains zero ads, zero accounts, and zero analytics. See the [Privacy Policy](https://guyguy2.github.io/RootBeerRush/privacy.html).
+
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+[MIT](LICENSE) - HappyPuppyApps (offline-first, zero ads, zero tracking, zero data collected).
