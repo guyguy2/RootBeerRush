@@ -1,0 +1,316 @@
+package com.happypuppy.rootbeerrush
+
+import com.badlogic.gdx.ApplicationAdapter
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.Input
+import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.OrthographicCamera
+import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.g2d.BitmapFont
+import com.badlogic.gdx.graphics.g2d.GlyphLayout
+import com.badlogic.gdx.graphics.g2d.SpriteBatch
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.badlogic.gdx.utils.viewport.ExtendViewport
+import com.happypuppy.rootbeerrush.audio.TapperAudioController
+import com.happypuppy.rootbeerrush.data.GameRepository
+import com.happypuppy.rootbeerrush.data.GameSettings
+import com.happypuppy.rootbeerrush.input.TapperInputController
+import com.happypuppy.rootbeerrush.render.PerspectiveMapper
+import com.happypuppy.rootbeerrush.render.TapperRenderer
+import com.happypuppy.rootbeerrush.render.TapperSprites
+import com.happypuppy.rootbeerrush.sim.GamePhase
+import com.happypuppy.rootbeerrush.sim.TapperEngine
+import com.happypuppy.rootbeerrush.sim.TapperEvent
+import com.happypuppy.rootbeerrush.sim.TapperSimulation
+import com.happypuppy.rootbeerrush.ui.ActiveSheet
+import com.happypuppy.rootbeerrush.ui.AppBuildInfo
+import com.happypuppy.rootbeerrush.ui.GameUiPalette
+import com.happypuppy.rootbeerrush.ui.TapperHudAndModals
+
+class RootBeerRushGdxGame(
+    private val buildInfo: AppBuildInfo,
+    private val onRateApp: () -> Unit = {},
+    private val onOpenPrivacyPolicy: () -> Unit = {},
+    private val onFirstFrameRendered: () -> Unit = {},
+) : ApplicationAdapter() {
+
+    private lateinit var camera: OrthographicCamera
+    private lateinit var viewport: ExtendViewport
+    private lateinit var shapes: ShapeRenderer
+    private lateinit var batch: SpriteBatch
+    private lateinit var font: BitmapFont
+    private lateinit var layout: GlyphLayout
+
+    private lateinit var repository: GameRepository
+    private lateinit var simulation: TapperSimulation
+    private lateinit var engine: TapperEngine
+    private lateinit var sprites: TapperSprites
+    private lateinit var renderer: TapperRenderer
+    private lateinit var audio: TapperAudioController
+    private lateinit var hudAndModals: TapperHudAndModals
+    private lateinit var inputController: TapperInputController
+
+    private val frameEvents = ArrayList<TapperEvent>(16)
+    private val shakeOffset = FloatArray(2)
+    private var visibleLeftX = 0f
+    private var visibleBottomY = 0f
+    private var savedBestScore = 0
+    private var systemReducedMotion = buildInfo.systemReducedMotion
+    private var firstFrameNotified = false
+
+    override fun create() {
+        camera = OrthographicCamera()
+        viewport = ExtendViewport(PerspectiveMapper.WORLD_W, PerspectiveMapper.WORLD_H, camera)
+
+        shapes = ShapeRenderer()
+        batch = SpriteBatch()
+        val fontFile = Gdx.files.internal("fonts/arcade_ui.fnt")
+        font = if (fontFile.exists()) {
+            BitmapFont(fontFile).apply {
+                region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                setFixedWidthGlyphs("0123456789")
+            }
+        } else {
+            BitmapFont().apply {
+                region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                setFixedWidthGlyphs("0123456789")
+            }
+        }
+        layout = GlyphLayout()
+
+        repository = GameRepository()
+        savedBestScore = repository.loadHighScore()
+        val savedSettings = repository.loadSettings()
+        systemReducedMotion = buildInfo.systemReducedMotionProvider()
+
+        simulation = TapperSimulation(initialHighScore = savedBestScore)
+        engine = TapperEngine(simulation)
+        sprites = TapperSprites()
+        renderer = TapperRenderer(sprites)
+        audio = TapperAudioController().apply {
+            load()
+            soundEnabled = savedSettings.soundEnabled
+            musicEnabled = savedSettings.musicEnabled
+            hapticsEnabled = savedSettings.hapticsEnabled
+            reducedMotion = savedSettings.reducedMotion || systemReducedMotion
+        }
+
+        hudAndModals = TapperHudAndModals(
+            buildInfo = buildInfo,
+            onStartGame = {
+                inputController.clearActivePointers()
+                simulation.startNewGame()
+            },
+            onResumeGame = {
+                inputController.clearActivePointers()
+                simulation.resumeGame()
+            },
+            onPauseGame = {
+                inputController.clearActivePointers()
+                simulation.pauseGame()
+                audio.stopAll()
+            },
+            onRestartGame = {
+                inputController.clearActivePointers()
+                simulation.startNewGame()
+            },
+            onReturnToTitle = {
+                inputController.clearActivePointers()
+                simulation.returnToTitle()
+            },
+            onUpdateSettings = { next -> applySettings(next) },
+            onResetHighScore = {
+                savedBestScore = 0
+                repository.saveHighScore(0)
+                simulation = TapperSimulation(initialHighScore = 0)
+                engine = TapperEngine(simulation)
+                // Rebind inputController by restarting clean to READY if high score cleared
+                Gdx.input.inputProcessor = createInputController().also { inputController = it }
+            },
+            onRateApp = onRateApp,
+            onOpenPrivacyPolicy = onOpenPrivacyPolicy,
+            onUiClick = { audio.playUiClick() },
+        ).apply {
+            settings = savedSettings
+        }
+
+        inputController = createInputController()
+        applyEdgeToEdgeViewport(Gdx.graphics.width, Gdx.graphics.height)
+
+        Gdx.input.setCatchKey(Input.Keys.BACK, true)
+        Gdx.input.inputProcessor = inputController
+    }
+
+    private fun createInputController(): TapperInputController =
+        TapperInputController(
+            viewport = viewport,
+            sim = simulation,
+            ui = hudAndModals,
+            onBackPressed = { handleBackNavigation() },
+        ).apply {
+            controlMode = hudAndModals.settings.controlMode
+        }
+
+    private fun applySettings(next: GameSettings) {
+        repository.saveSettings(next)
+        audio.soundEnabled = next.soundEnabled
+        audio.musicEnabled = next.musicEnabled
+        audio.hapticsEnabled = next.hapticsEnabled
+        audio.reducedMotion = next.reducedMotion || systemReducedMotion
+        inputController.controlMode = next.controlMode
+    }
+
+    private fun handleBackNavigation() {
+        when (hudAndModals.activeSheet) {
+            ActiveSheet.CONFIRM_RESET_BEST, ActiveSheet.ABOUT -> {
+                hudAndModals.closeSheet()
+                return
+            }
+            ActiveSheet.SETTINGS -> {
+                hudAndModals.closeSheet()
+                return
+            }
+            ActiveSheet.NONE -> Unit
+        }
+        when (simulation.phase) {
+            GamePhase.PLAYING, GamePhase.BONUS_ROUND -> {
+                inputController.clearActivePointers()
+                simulation.pauseGame()
+                audio.stopAll()
+            }
+            GamePhase.PAUSED -> {
+                inputController.clearActivePointers()
+                simulation.resumeGame()
+            }
+            else -> Unit
+        }
+    }
+
+    private fun applyEdgeToEdgeViewport(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        viewport.update(width, height, false)
+        val extraW = (viewport.worldWidth - PerspectiveMapper.WORLD_W).coerceAtLeast(0f)
+        val extraH = (viewport.worldHeight - PerspectiveMapper.WORLD_H).coerceAtLeast(0f)
+        visibleLeftX = -extraW * 0.5f
+        visibleBottomY = -extraH * 0.5f
+        camera.position.set(
+            PerspectiveMapper.WORLD_W * 0.5f,
+            PerspectiveMapper.WORLD_H * 0.5f,
+            0f,
+        )
+        camera.update()
+        hudAndModals.updateViewportBounds(
+            visibleLeftX = visibleLeftX,
+            visibleBottomY = visibleBottomY,
+            worldW = viewport.worldWidth,
+            worldH = viewport.worldHeight,
+        )
+    }
+
+    override fun resize(width: Int, height: Int) {
+        applyEdgeToEdgeViewport(width, height)
+    }
+
+    override fun render() {
+        val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, 0.05f)
+        val effectiveReducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
+
+        if (!hudAndModals.hasModalOpen) {
+            engine.update(rawDt)
+        }
+        audio.updateMusicForPhase(simulation.phase, hudAndModals.hasModalOpen)
+
+        frameEvents.clear()
+        simulation.drainEvents(frameEvents)
+        if (frameEvents.isNotEmpty()) {
+            audio.handleEvents(frameEvents)
+            renderer.emitFromEvents(frameEvents, effectiveReducedMotion)
+        }
+
+        if (simulation.highScore > savedBestScore) {
+            savedBestScore = simulation.highScore
+            repository.saveHighScore(savedBestScore)
+        }
+
+        renderer.updateVfx(rawDt, effectiveReducedMotion)
+        audio.updateShake(rawDt, shakeOffset)
+
+        camera.position.set(
+            PerspectiveMapper.WORLD_W * 0.5f + shakeOffset[0],
+            PerspectiveMapper.WORLD_H * 0.5f + shakeOffset[1],
+            0f,
+        )
+        camera.update()
+
+        Gdx.gl.glClearColor(
+            GameUiPalette.BG_CANVAS.r,
+            GameUiPalette.BG_CANVAS.g,
+            GameUiPalette.BG_CANVAS.b,
+            1f,
+        )
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+
+        shapes.projectionMatrix = camera.combined
+        batch.projectionMatrix = camera.combined
+
+        renderer.render(
+            shapes = shapes,
+            batch = batch,
+            font = font,
+            layout = layout,
+            sim = simulation,
+            leftX = visibleLeftX,
+            bottomY = visibleBottomY,
+            worldW = viewport.worldWidth,
+            worldH = viewport.worldHeight,
+        )
+
+        inputController.renderClassicPadOverlay(shapes, batch, font, layout)
+
+        // Reset camera shake before HUD/modals so UI never wobbles
+        camera.position.set(PerspectiveMapper.WORLD_W * 0.5f, PerspectiveMapper.WORLD_H * 0.5f, 0f)
+        camera.update()
+        shapes.projectionMatrix = camera.combined
+        batch.projectionMatrix = camera.combined
+
+        hudAndModals.render(shapes, batch, font, layout, simulation.hudSnapshot())
+
+        if (!firstFrameNotified) {
+            firstFrameNotified = true
+            onFirstFrameRendered()
+        }
+    }
+
+    override fun pause() {
+        inputController.clearActivePointers()
+        if (simulation.phase == GamePhase.PLAYING) {
+            simulation.pauseGame()
+        }
+        audio.stopAll()
+    }
+
+    override fun resume() {
+        systemReducedMotion = buildInfo.systemReducedMotionProvider()
+        audio.reducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
+    }
+
+    override fun dispose() {
+        shapes.dispose()
+        batch.dispose()
+        font.dispose()
+        sprites.dispose()
+        audio.dispose()
+        hudAndModals.dispose()
+    }
+
+    companion object {
+        fun playStoreMarketUri(packageName: String): String =
+            "market://details?id=$packageName"
+
+        fun playStoreWebUrl(packageName: String): String =
+            "https://play.google.com/store/apps/details?id=$packageName"
+
+        const val PRIVACY_POLICY_URL: String =
+            "https://guyguy2.github.io/happypuppy-privacy/"
+    }
+}

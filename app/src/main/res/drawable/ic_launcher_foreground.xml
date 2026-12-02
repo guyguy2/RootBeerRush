@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Mug handle -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M67,44 L77,44 Q82,44 82,49 L82,67 Q82,72 77,72 L67,72" />
+    <!-- Mug outer body -->
+    <path
+        android:fillColor="#78350F"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round"
+        android:pathData="M34,39 L68,39 L65,80 Q65,83 61,83 L41,83 Q37,83 37,80 Z" />
+    <!-- Root beer liquid -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M37,46 L65,46 L62.5,79 L39.5,79 Z" />
+    <!-- Frothy foam cap -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M32,37 Q32,30 39,30 Q43,24 51,25 Q58,24 63,30 Q70,30 70,37 L68,43 Q63,46 58,43 Q52,46 46,43 Q39,46 34,43 Z" />
+    <!-- Foam drip -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M42,42 L46,42 L46,54 Q44,57 42,54 Z" />
+    <!-- Vertical glass highlight -->
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M56,49 L60,49 L58.5,75 L54.5,75 Z" />
+</vector>
