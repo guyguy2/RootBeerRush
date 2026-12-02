@@ -93,16 +93,11 @@ class TapperRenderer(
             when (ev) {
                 is TapperEvent.PatronHit -> {
                     PerspectiveMapper.laneToWorld(ev.barIndex, ev.x, scratchPos)
-                    if (!reducedMotion) {
-                        spawnBurst(scratchPos.x, scratchPos.y + 20f, 9, COLOR_FOAM)
-                    }
                     spawnPopup(scratchPos.x, scratchPos.y + 44f, "+${ev.points}", GameUiPalette.ACCENT_WARN)
                 }
                 is TapperEvent.PatronExited -> {
                     PerspectiveMapper.laneToWorld(ev.barIndex, 0.04f, scratchPos)
-                    if (!reducedMotion) {
-                        spawnBurst(scratchPos.x, scratchPos.y + 22f, 10, GameUiPalette.ACCENT_SUCCESS)
-                    }
+                    spawnPopup(scratchPos.x + 12f, scratchPos.y + 42f, "+${ev.points}", GameUiPalette.ACCENT_SUCCESS)
                 }
                 is TapperEvent.EmptyMugCaught -> {
                     PerspectiveMapper.laneToWorld(ev.barIndex, ev.x, scratchPos)
@@ -206,8 +201,12 @@ class TapperRenderer(
                 }
             }
             for (p in sim.patrons) {
-                if (p.barIndex == bar && p.state == PatronState.DRINKING) {
-                    drawPatronDrinkingMug(batch, p)
+                if (p.barIndex == bar &&
+                    (p.state == PatronState.PUSHED_BACK ||
+                        p.state == PatronState.DRINKING ||
+                        p.state == PatronState.EXITED)
+                ) {
+                    drawPatronHeldMug(batch, p)
                 }
             }
             batch.end()
@@ -298,10 +297,13 @@ class TapperRenderer(
         }
         val tilt = when (p.state) {
             PatronState.ADVANCING -> -3.5f * sin(p.stridePhase)
-            PatronState.PUSHED_BACK -> 14f
+            PatronState.PUSHED_BACK -> 10f
             PatronState.DRINKING -> 8f
             PatronState.DISTRACTED -> 5f * sin(animClock * 8f + p.id)
-            PatronState.EXITED -> 0f
+            PatronState.EXITED -> {
+                val alpha = (p.stateTimer / TapperSimulation.EXIT_FADE_DURATION).coerceIn(0f, 1f)
+                6f * alpha
+            }
         }
         val h = 60f * scale
         val w = h * (tex.width.toFloat() / tex.height.toFloat())
@@ -309,17 +311,39 @@ class TapperRenderer(
         val drawX = scratchPos.x - w * 0.5f
         val drawY = backY - 8f * scale + bob
 
-        drawScaledRotated(batch, tex, drawX, drawY, w, h, tilt)
+        if (p.state == PatronState.EXITED) {
+            val alpha = (p.stateTimer / TapperSimulation.EXIT_FADE_DURATION).coerceIn(0f, 1f)
+            batch.setColor(1f, 1f, 1f, alpha)
+            drawScaledRotated(batch, tex, drawX, drawY, w, h, tilt)
+            batch.setColor(1f, 1f, 1f, 1f)
+        } else {
+            drawScaledRotated(batch, tex, drawX, drawY, w, h, tilt)
+        }
     }
 
-    private fun drawPatronDrinkingMug(batch: SpriteBatch, p: PatronEntity) {
+    private fun drawPatronHeldMug(batch: SpriteBatch, p: PatronEntity) {
         val mugTex = sprites.mugFull ?: return
         PerspectiveMapper.laneToWorld(p.barIndex, p.x, scratchPos)
         val scale = PerspectiveMapper.scaleFor(p.barIndex)
         val backY = venueArt.barCounterBackY(scratchPos.y, scale)
         val mh = 22f * scale
         val mw = mh * (mugTex.width.toFloat() / mugTex.height.toFloat())
-        drawScaledRotated(batch, mugTex, scratchPos.x + 10f * scale, backY + 10f * scale, mw, mh, -14f)
+        when (p.state) {
+            PatronState.PUSHED_BACK -> {
+                drawScaledRotated(batch, mugTex, scratchPos.x + 12f * scale, scratchPos.y + 2f * scale, mw, mh, -4f)
+            }
+            PatronState.DRINKING -> {
+                val gulpBob = sin(animClock * 10f + p.id) * 1.8f * scale
+                drawScaledRotated(batch, mugTex, scratchPos.x + 10f * scale, backY + 10f * scale + gulpBob, mw, mh, -14f)
+            }
+            PatronState.EXITED -> {
+                val alpha = (p.stateTimer / TapperSimulation.EXIT_FADE_DURATION).coerceIn(0f, 1f)
+                batch.setColor(1f, 1f, 1f, alpha)
+                drawScaledRotated(batch, mugTex, scratchPos.x + 12f * scale, scratchPos.y + 2f * scale, mw, mh, -4f)
+                batch.setColor(1f, 1f, 1f, 1f)
+            }
+            else -> Unit
+        }
     }
 
     private fun drawTipSprite(batch: SpriteBatch, tip: TipEntity) {

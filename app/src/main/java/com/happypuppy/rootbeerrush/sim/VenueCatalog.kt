@@ -33,7 +33,7 @@ object VenueCatalog {
         val spawnInterval = (2.15f - indexInLoop * 0.12f - loop * 0.14f).coerceAtLeast(0.85f)
         val maxConcurrent = (5 + indexInLoop / 2 + loop).coerceAtMost(11)
         val patronSpeed = (0.044f + venueIndex * 0.006f + (waveInVenue - 1) * 0.004f) * loopSpeedScale
-        val pushbackDist = (0.34f - venueIndex * 0.015f).coerceAtLeast(0.27f)
+        val pushbackDist = (0.25f - venueIndex * 0.02f).coerceAtLeast(0.18f)
         val drinkDuration = (1.65f - indexInLoop * 0.06f - loop * 0.08f).coerceAtLeast(0.95f)
         val emptyMugSpeed = (0.38f + venueIndex * 0.03f + loop * 0.03f).coerceAtMost(0.58f)
         val tipChance = (0.28f + venueIndex * 0.02f).coerceAtMost(0.36f)

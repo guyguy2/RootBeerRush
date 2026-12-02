@@ -18,7 +18,9 @@ class TapperSimulation(
         const val POUR_FILL_TIME = 0.14f
         const val QUICK_TAP_MIN_HOLD = 0.035f
         const val FULL_MUG_SPEED = -0.86f
-        const val PUSHBACK_SLIDE_SPEED = 1.45f
+        const val PUSHBACK_SLIDE_SPEED = 0.58f
+        const val EXIT_FADE_DURATION = 0.24f
+        const val EXIT_SLIDE_SPEED = 0.22f
         const val BARTENDER_RUN_SPEED = 0.98f
         const val CATCH_RADIUS = 0.095f
         const val PATRON_FAIL_X = 0.94f
@@ -410,12 +412,12 @@ class TapperSimulation(
                     if (p.x <= 0.0f) {
                         p.x = 0.0f
                         p.state = PatronState.EXITED
+                        p.stateTimer = EXIT_FADE_DURATION
                         patronsExited++
                         val bonus = stageConfig.venue.servePoints
                         addScore(bonus)
                         pendingEvents += TapperEvent.PatronExited(p.barIndex, bonus)
                         maybeDropTip(p.barIndex)
-                        patronIter.remove()
                     } else if (p.x <= p.pushTargetX) {
                         p.x = p.pushTargetX
                         p.state = PatronState.DRINKING
@@ -438,7 +440,13 @@ class TapperSimulation(
                 PatronState.DISTRACTED -> {
                     p.stridePhase += dt * 3.0f
                 }
-                PatronState.EXITED -> patronIter.remove()
+                PatronState.EXITED -> {
+                    p.x -= EXIT_SLIDE_SPEED * dt
+                    p.stateTimer -= dt
+                    if (p.stateTimer <= 0f) {
+                        patronIter.remove()
+                    }
+                }
             }
         }
 

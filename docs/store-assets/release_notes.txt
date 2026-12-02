@@ -1,2 +1,2 @@
-What's new in 1.0.1:
-- Upgraded all 17 arcade sound effects with 44.1 kHz physical-modeling DSP audio, stereo panning, pitch variation, and 3 glass shatter variants
+What's new in 1.0.2:
+- Refined classic Tapper patron knockback speed, visible held mugs while sliding back, smooth swinging-door exits, and balanced empty-mug returns
