@@ -5,66 +5,62 @@ import com.badlogic.gdx.audio.Music
 import com.badlogic.gdx.audio.Sound
 import com.badlogic.gdx.utils.TimeUtils
 import com.happypuppy.rootbeerrush.sim.GamePhase
+import com.happypuppy.rootbeerrush.sim.LifeLossReason
 import com.happypuppy.rootbeerrush.sim.TapperEvent
 import kotlin.random.Random
 
 /**
- * Cooldown-throttled WAV SFX, looping ragtime chiptune BGM, haptics, and trauma screen shake.
+ * Backend abstraction so TapperAudioController logic (cue scheduling, variant rotation,
+ * stereo panning, pitch jitter, cooldowns, and trauma shake) can be unit-tested on the JVM.
  */
-class TapperAudioController {
-    private val sounds = HashMap<String, Sound>(16)
-    private val lastPlayedMs = HashMap<String, Long>(16)
+interface AudioBackend {
+    fun loadSound(path: String): Boolean
+    fun playSound(name: String, volume: Float, pitch: Float, pan: Float)
+    fun stopAllSounds()
+    fun loadMusic(path: String, volume: Float)
+    fun setMusicPlaying(playing: Boolean)
+    fun vibrate(ms: Int)
+    fun nowMs(): Long
+    fun dispose()
+}
+
+private class GdxAudioBackend : AudioBackend {
+    private val sounds = HashMap<String, Sound>(20)
     private var bgm: Music? = null
 
-    var soundEnabled: Boolean = true
-    var musicEnabled: Boolean = true
-        set(value) {
-            field = value
-            if (!value) {
-                bgm?.pause()
-            }
-        }
-    var hapticsEnabled: Boolean = true
-    var reducedMotion: Boolean = false
+    override fun loadSound(path: String): Boolean {
+        val file = Gdx.files.internal(path)
+        if (!file.exists()) return false
+        val name = path.substringAfterLast('/').substringBeforeLast('.')
+        sounds[name] = Gdx.audio.newSound(file)
+        return true
+    }
 
-    private var trauma = 0f
-    private val shakeRng = Random(99)
+    override fun playSound(name: String, volume: Float, pitch: Float, pan: Float) {
+        val sound = sounds[name] ?: return
+        sound.play(volume, pitch.coerceIn(0.5f, 2.0f), pan.coerceIn(-1f, 1f))
+    }
 
-    fun load() {
-        val names = listOf(
-            "pour",
-            "slide",
-            "catch_mug",
-            "gulp",
-            "door_exit",
-            "shatter",
-            "tip",
-            "show_fanfare",
-            "stage_clear",
-            "life_lost",
-            "bonus_swap",
-            "ui_click",
-        )
-        for (name in names) {
-            val file = Gdx.files.internal("sfx/$name.wav")
-            if (file.exists()) {
-                sounds[name] = Gdx.audio.newSound(file)
-            }
+    override fun stopAllSounds() {
+        for (sound in sounds.values) {
+            sound.stop()
         }
-        val musicFile = Gdx.files.internal("music/arcade_theme.wav")
+    }
+
+    override fun loadMusic(path: String, volume: Float) {
+        val musicFile = Gdx.files.internal(path)
         if (musicFile.exists()) {
+            bgm?.dispose()
             bgm = Gdx.audio.newMusic(musicFile).apply {
                 isLooping = true
-                volume = 0.36f
+                this.volume = volume
             }
         }
     }
 
-    fun updateMusicForPhase(phase: GamePhase, modalOpen: Boolean) {
+    override fun setMusicPlaying(playing: Boolean) {
         val music = bgm ?: return
-        val shouldPlay = musicEnabled && !modalOpen &&
-            (phase == GamePhase.PLAYING || phase == GamePhase.BONUS_ROUND)
-        if (shouldPlay) {
+        if (playing) {
             if (!music.isPlaying) {
                 music.play()
             }
@@ -75,60 +71,165 @@ class TapperAudioController {
         }
     }
 
+    override fun vibrate(ms: Int) {
+        try {
+            Gdx.input.vibrate(ms)
+        } catch (_: Exception) {
+            // Emulator or device without vibrator
+        }
+    }
+
+    override fun nowMs(): Long = TimeUtils.millis()
+
+    override fun dispose() {
+        for (sound in sounds.values) {
+            sound.dispose()
+        }
+        sounds.clear()
+        bgm?.dispose()
+        bgm = null
+    }
+}
+
+/**
+ * Cooldown-throttled 44.1 kHz WAV SFX with spatial pan, pitch variation, shatter variants,
+ * collision-free cue timing, looping chiptune BGM, haptics, and trauma screen shake.
+ */
+class TapperAudioController(
+    private val backend: AudioBackend,
+    private val rng: Random = Random(99),
+) {
+    constructor() : this(GdxAudioBackend(), Random(99))
+
+    private val loadedSounds = HashSet<String>(24)
+    private val lastPlayedMs = HashMap<String, Long>(24)
+
+    var soundEnabled: Boolean = true
+    var musicEnabled: Boolean = true
+        set(value) {
+            field = value
+            if (!value) {
+                backend.setMusicPlaying(false)
+            }
+        }
+    var hapticsEnabled: Boolean = true
+    var reducedMotion: Boolean = false
+
+    private var trauma = 0f
+    private var pendingLifeLostTimer = -1f
+    private var lastShatterVariantIndex = -1
+
+    fun load() {
+        loadedSounds.clear()
+        for (name in REQUIRED_SFX_NAMES) {
+            if (backend.loadSound("sfx/$name.wav")) {
+                loadedSounds.add(name)
+            }
+        }
+        backend.loadMusic("music/arcade_theme.wav", 0.36f)
+    }
+
+    fun updateMusicForPhase(phase: GamePhase, modalOpen: Boolean) {
+        val shouldPlay = musicEnabled && !modalOpen &&
+            (phase == GamePhase.PLAYING || phase == GamePhase.BONUS_ROUND)
+        backend.setMusicPlaying(shouldPlay)
+    }
+
+    fun update(dt: Float) {
+        if (pendingLifeLostTimer > 0f) {
+            pendingLifeLostTimer -= dt.coerceAtLeast(0f)
+            if (pendingLifeLostTimer <= 0f) {
+                pendingLifeLostTimer = -1f
+                play("life_lost", volume = 0.92f, cooldownMs = 80L, pitchJitter = 0.02f, pan = 0f)
+            }
+        }
+    }
+
     fun handleEvents(events: List<TapperEvent>) {
         for (ev in events) {
             when (ev) {
-                is TapperEvent.PourStart -> play("pour", 0.85f, 45L)
+                is TapperEvent.PourStart ->
+                    play("pour", volume = 0.85f, cooldownMs = 45L, pitchJitter = 0.06f, pan = 0.40f)
                 is TapperEvent.MugServed -> {
-                    play("slide", 0.92f, 45L)
+                    play("slide", volume = 0.90f, cooldownMs = 45L, pitchJitter = 0.06f, pan = laneXToPan(ev.x))
                     vibrate(14)
                 }
-                is TapperEvent.PatronHit -> play("gulp", 0.88f, 55L)
-                is TapperEvent.PatronExited -> play("door_exit", 0.90f, 60L)
+                is TapperEvent.PatronHit ->
+                    play("gulp", volume = 0.88f, cooldownMs = 55L, pitchJitter = 0.07f, pan = laneXToPan(ev.x))
+                is TapperEvent.PatronExited ->
+                    play("door_exit", volume = 0.90f, cooldownMs = 60L, pitchJitter = 0.05f, pan = -0.42f)
                 is TapperEvent.EmptyMugCaught -> {
-                    play("catch_mug", 0.95f, 45L)
+                    play("catch_mug", volume = 0.94f, cooldownMs = 45L, pitchJitter = 0.06f, pan = laneXToPan(ev.x))
                     vibrate(18)
                 }
                 is TapperEvent.TipCollected -> {
-                    play("tip", 0.95f, 60L)
+                    play("tip", volume = 0.95f, cooldownMs = 60L, pitchJitter = 0.04f, pan = laneXToPan(ev.x))
                     vibrate(28)
                 }
-                is TapperEvent.ShowStarted -> play("show_fanfare", 0.92f, 120L)
+                is TapperEvent.ShowStarted ->
+                    play("show_fanfare", volume = 0.92f, cooldownMs = 120L, pitchJitter = 0f, pan = 0f)
                 is TapperEvent.MugShattered -> {
-                    play("shatter", 1.0f, 80L)
+                    play(
+                        name = pickShatterVariant(),
+                        volume = 1.0f,
+                        cooldownMs = 80L,
+                        pitchJitter = 0.06f,
+                        pan = laneXToPan(ev.x),
+                    )
                     addTrauma(0.65f)
                     vibrate(55)
                 }
                 is TapperEvent.LifeLost -> {
-                    play("life_lost", 0.96f, 120L)
+                    val causedByShatter = ev.reason == LifeLossReason.FULL_MUG_SHATTERED ||
+                        ev.reason == LifeLossReason.EMPTY_MUG_DROPPED
+                    if (causedByShatter) {
+                        // Let the breaking glass lead cleanly before the descending brass life-lost cadence
+                        pendingLifeLostTimer = SHATTER_TO_LIFE_LOST_DELAY_SEC
+                    } else {
+                        play(
+                            name = "life_lost",
+                            volume = 0.96f,
+                            cooldownMs = 120L,
+                            pitchJitter = 0.02f,
+                            pan = laneXToPan(ev.x),
+                        )
+                    }
                     addTrauma(0.75f)
                     vibrate(70)
                 }
-                is TapperEvent.ExtraLife, is TapperEvent.StageCleared -> {
-                    play("stage_clear", 0.98f, 120L)
+                is TapperEvent.ExtraLife -> {
+                    play("extra_life", volume = 0.98f, cooldownMs = 120L, pitchJitter = 0f, pan = 0f)
                     vibrate(35)
                 }
-                is TapperEvent.BonusSwapTick -> play("bonus_swap", 0.72f, 40L)
+                is TapperEvent.StageCleared -> {
+                    play("stage_clear", volume = 0.98f, cooldownMs = 120L, pitchJitter = 0f, pan = 0f)
+                    vibrate(35)
+                }
+                is TapperEvent.BonusSwapTick ->
+                    play("bonus_swap", volume = 0.74f, cooldownMs = 40L, pitchJitter = 0.08f, pan = 0f)
                 is TapperEvent.BonusResult -> {
                     if (ev.won) {
-                        play("stage_clear", 1.0f, 100L)
+                        play("stage_clear", volume = 1.0f, cooldownMs = 100L, pitchJitter = 0f, pan = 0f)
                         vibrate(40)
                     } else {
-                        play("shatter", 0.90f, 100L)
+                        play("soda_fizz", volume = 0.95f, cooldownMs = 100L, pitchJitter = 0.04f, pan = 0f)
                         addTrauma(0.45f)
                         vibrate(45)
                     }
                 }
-                is TapperEvent.GameOver -> bgm?.pause()
+                is TapperEvent.GameOver -> {
+                    pendingLifeLostTimer = -1f
+                    backend.setMusicPlaying(false)
+                    play("game_over", volume = 0.96f, cooldownMs = 120L, pitchJitter = 0f, pan = 0f)
+                }
             }
         }
     }
 
     fun stopAll() {
-        for (sound in sounds.values) {
-            sound.stop()
-        }
-        bgm?.pause()
+        pendingLifeLostTimer = -1f
+        backend.stopAllSounds()
+        backend.setMusicPlaying(false)
     }
 
     fun updateShake(dt: Float, outOffset: FloatArray) {
@@ -139,23 +240,46 @@ class TapperAudioController {
             return
         }
         val mag = trauma * trauma * 10f
-        outOffset[0] = (shakeRng.nextFloat() * 2f - 1f) * mag
-        outOffset[1] = (shakeRng.nextFloat() * 2f - 1f) * mag
+        outOffset[0] = (rng.nextFloat() * 2f - 1f) * mag
+        outOffset[1] = (rng.nextFloat() * 2f - 1f) * mag
         trauma = (trauma - dt * 2.4f).coerceAtLeast(0f)
     }
 
     fun playUiClick() {
-        play("ui_click", 0.78f, 35L)
+        play("ui_click", volume = 0.78f, cooldownMs = 35L, pitchJitter = 0.03f, pan = 0f)
     }
 
-    private fun play(name: String, volume: Float, cooldownMs: Long) {
+    private fun pickShatterVariant(): String {
+        val count = SHATTER_VARIANTS.size
+        val idx = if (lastShatterVariantIndex in 0 until count && count > 1) {
+            val step = 1 + rng.nextInt(count - 1)
+            (lastShatterVariantIndex + step) % count
+        } else {
+            rng.nextInt(count)
+        }
+        lastShatterVariantIndex = idx
+        return SHATTER_VARIANTS[idx]
+    }
+
+    private fun play(
+        name: String,
+        volume: Float,
+        cooldownMs: Long,
+        pitchJitter: Float = 0f,
+        pan: Float = 0f,
+    ) {
         if (!soundEnabled) return
-        val sound = sounds[name] ?: return
-        val now = TimeUtils.millis()
-        val prev = lastPlayedMs[name] ?: 0L
-        if (now - prev < cooldownMs) return
+        if (name !in loadedSounds) return
+        val now = backend.nowMs()
+        val prev = lastPlayedMs[name]
+        if (prev != null && now - prev < cooldownMs) return
         lastPlayedMs[name] = now
-        sound.play(volume)
+        val pitch = if (pitchJitter > 0f) {
+            (1f + (rng.nextFloat() * 2f - 1f) * pitchJitter).coerceIn(0.5f, 2.0f)
+        } else {
+            1f
+        }
+        backend.playSound(name, volume, pitch, pan.coerceIn(-1f, 1f))
     }
 
     private fun addTrauma(amount: Float) {
@@ -166,20 +290,41 @@ class TapperAudioController {
 
     private fun vibrate(ms: Int) {
         if (hapticsEnabled) {
-            try {
-                Gdx.input.vibrate(ms)
-            } catch (_: Exception) {
-                // Emulator or device without vibrator
-            }
+            backend.vibrate(ms)
         }
     }
 
     fun dispose() {
-        for (sound in sounds.values) {
-            sound.dispose()
-        }
-        sounds.clear()
-        bgm?.dispose()
-        bgm = null
+        pendingLifeLostTimer = -1f
+        loadedSounds.clear()
+        backend.dispose()
+    }
+
+    companion object {
+        val REQUIRED_SFX_NAMES: List<String> = listOf(
+            "pour",
+            "slide",
+            "catch_mug",
+            "gulp",
+            "door_exit",
+            "shatter",
+            "shatter_2",
+            "shatter_3",
+            "tip",
+            "show_fanfare",
+            "stage_clear",
+            "extra_life",
+            "life_lost",
+            "game_over",
+            "bonus_swap",
+            "soda_fizz",
+            "ui_click",
+        )
+
+        val SHATTER_VARIANTS: List<String> = listOf("shatter", "shatter_2", "shatter_3")
+
+        const val SHATTER_TO_LIFE_LOST_DELAY_SEC: Float = 0.38f
+
+        fun laneXToPan(x: Float): Float = (x.coerceIn(0f, 1f) * 2f - 1f) * 0.45f
     }
 }

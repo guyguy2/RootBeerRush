@@ -233,6 +233,9 @@ class RootBeerRushGdxGame(
         }
 
         renderer.updateVfx(rawDt, effectiveReducedMotion)
+        if (!hudAndModals.hasModalOpen) {
+            audio.update(rawDt)
+        }
         audio.updateShake(rawDt, shakeOffset)
 
         camera.position.set(
