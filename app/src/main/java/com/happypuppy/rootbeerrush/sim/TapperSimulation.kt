@@ -18,7 +18,8 @@ class TapperSimulation(
         const val POUR_FILL_TIME = 0.14f
         const val QUICK_TAP_MIN_HOLD = 0.035f
         const val FULL_MUG_SPEED = -0.86f
-        const val PUSHBACK_SLIDE_SPEED = 0.58f
+        const val PUSHBACK_SLIDE_SPEED = 0.48f
+        const val PATRON_SPAWN_X = 0.06f
         const val EXIT_FADE_DURATION = 0.24f
         const val EXIT_SLIDE_SPEED = 0.22f
         const val BARTENDER_RUN_SPEED = 0.98f
@@ -546,7 +547,7 @@ class TapperSimulation(
         patrons += PatronEntity(
             id = nextEntityId++,
             barIndex = chosenBar,
-            x = 0.03f,
+            x = PATRON_SPAWN_X,
             state = PatronState.ADVANCING,
             speed = stageConfig.patronSpeed * speedJitter,
             stridePhase = random.nextFloat() * 6.28f,

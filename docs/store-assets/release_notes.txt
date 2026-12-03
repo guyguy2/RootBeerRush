@@ -1,2 +1,2 @@
-What's new in 1.0.2:
-- Refined classic Tapper patron knockback speed, visible held mugs while sliding back, smooth swinging-door exits, and balanced empty-mug returns
+What's new in 1.0.3:
+- Tuned patron entry speed, pushback distance, and chug timing so served customers regularly drink and slide empty glasses back toward the tap while preserving quick door-snipe exits

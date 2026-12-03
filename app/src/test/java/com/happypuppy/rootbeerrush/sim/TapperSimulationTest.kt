@@ -73,7 +73,7 @@ class TapperSimulationTest {
         stepSeconds(sim, 0.20f)
         assertEquals(PatronState.PUSHED_BACK, patron.state)
         stepSeconds(sim, 0.35f)
-        assertTrue(patron.x < 0.55f)
+        assertTrue(patron.x < 0.62f)
         assertEquals(PatronState.DRINKING, patron.state)
         assertEquals(VenueTheme.SALOON.servePoints, sim.score)
     }
@@ -82,8 +82,8 @@ class TapperSimulationTest {
     fun patronPushedPastDoorExitsAndDecrementsRemaining() {
         val sim = newSim()
         val startRemaining = sim.patronsRemaining
-        sim.spawnPatronForTest(barIndex = 2, x = 0.14f)
-        sim.spawnMugForTest(barIndex = 2, x = 0.18f, type = MugType.FULL, speed = -0.86f)
+        sim.spawnPatronForTest(barIndex = 2, x = 0.09f)
+        sim.spawnMugForTest(barIndex = 2, x = 0.13f, type = MugType.FULL, speed = -0.86f)
         stepSeconds(sim, 0.35f)
         assertTrue(sim.patrons.none { it.barIndex == 2 && it.state != PatronState.EXITED })
         assertEquals(startRemaining - 1, sim.patronsRemaining)
@@ -96,14 +96,64 @@ class TapperSimulationTest {
     @Test
     fun servedPatronNearDoorExitsWithoutEmptyMugWhileMidBarReturnsEmptyMug() {
         val sim = newSim()
-        sim.spawnPatronForTest(barIndex = 0, x = 0.15f)
-        sim.spawnMugForTest(barIndex = 0, x = 0.19f, type = MugType.FULL, speed = -0.86f)
+        sim.spawnPatronForTest(barIndex = 0, x = 0.09f)
+        sim.spawnMugForTest(barIndex = 0, x = 0.13f, type = MugType.FULL, speed = -0.86f)
         val midPatron = sim.spawnPatronForTest(barIndex = 1, x = 0.45f)
         sim.spawnMugForTest(barIndex = 1, x = 0.49f, type = MugType.FULL, speed = -0.86f)
         stepSeconds(sim, 2.5f)
         assertTrue(sim.mugs.none { it.barIndex == 0 && it.type == MugType.EMPTY })
         assertTrue(sim.mugs.any { it.barIndex == 1 && it.type == MugType.EMPTY })
         assertEquals(PatronState.ADVANCING, midPatron.state)
+    }
+
+    @Test
+    fun promptlyServedWavePatronDrinksAndReturnsEmptyMug() {
+        val sim = newSim(seed = 42)
+        var guard = 0
+        while (sim.patrons.isEmpty() && guard < 180) {
+            sim.step(1f / 60f)
+            guard++
+        }
+        assertTrue(sim.patrons.isNotEmpty())
+        val patron = sim.patrons.first()
+        val bar = patron.barIndex
+
+        stepSeconds(sim, 0.35f)
+        sim.jumpToBarAndPour(bar)
+        stepSeconds(sim, TapperSimulation.POUR_FILL_TIME + 0.02f)
+        sim.releasePour()
+        sim.moveBar(1)
+
+        var sawDrinking = false
+        var sawEmptyMug = false
+        repeat(240) {
+            sim.step(1f / 60f)
+            if (patron.state == PatronState.DRINKING) {
+                sawDrinking = true
+            }
+            if (sim.mugs.any { it.barIndex == bar && it.type == MugType.EMPTY }) {
+                sawEmptyMug = true
+                return@repeat
+            }
+        }
+        assertTrue(sawDrinking)
+        assertTrue(sawEmptyMug)
+        assertEquals(GamePhase.PLAYING, sim.phase)
+    }
+
+    @Test
+    fun doorSnipeRightAtEntryExitsWithoutEmptyMug() {
+        val sim = newSim()
+        sim.spawnPatronForTest(barIndex = 0, x = TapperSimulation.PATRON_SPAWN_X)
+        sim.spawnMugForTest(
+            barIndex = 0,
+            x = TapperSimulation.PATRON_SPAWN_X + 0.05f,
+            type = MugType.FULL,
+            speed = TapperSimulation.FULL_MUG_SPEED,
+        )
+        stepSeconds(sim, 0.40f)
+        assertTrue(sim.patrons.none { it.barIndex == 0 && it.state != PatronState.EXITED })
+        assertTrue(sim.mugs.none { it.barIndex == 0 && it.type == MugType.EMPTY })
     }
 
     @Test
