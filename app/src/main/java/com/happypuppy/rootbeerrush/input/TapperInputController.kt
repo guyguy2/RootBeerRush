@@ -17,6 +17,7 @@ import com.happypuppy.rootbeerrush.sim.TapperSimulation
 import com.happypuppy.rootbeerrush.ui.GameUiPalette
 import com.happypuppy.rootbeerrush.ui.GameUiPrimitives
 import com.happypuppy.rootbeerrush.ui.HitRect
+import com.happypuppy.rootbeerrush.ui.StartupSplashController
 import com.happypuppy.rootbeerrush.ui.TapperHudAndModals
 import kotlin.math.abs
 
@@ -32,7 +33,9 @@ class TapperInputController(
     private val viewport: Viewport,
     private val sim: TapperSimulation,
     private val ui: TapperHudAndModals,
+    private val startupSplash: StartupSplashController,
     private val onBackPressed: () -> Unit,
+    private val onSplashSkipped: () -> Unit = {},
 ) : InputAdapter() {
 
     var controlMode: ControlMode = ControlMode.DIRECT_TOUCH
@@ -117,6 +120,12 @@ class TapperInputController(
     }
 
     override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        if (startupSplash.isActive) {
+            if (startupSplash.skip()) {
+                onSplashSkipped()
+            }
+            return true
+        }
         unproject(screenX, screenY)
         val wx = scratchVec.x
         val wy = scratchVec.y
@@ -196,6 +205,7 @@ class TapperInputController(
     }
 
     override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+        if (startupSplash.isActive) return true
         if (sim.phase != GamePhase.PLAYING || ui.hasModalOpen) return false
         unproject(screenX, screenY)
         val wx = scratchVec.x
@@ -221,6 +231,7 @@ class TapperInputController(
     }
 
     override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        if (startupSplash.isActive) return true
         if (pointer == pourPointer) {
             pourPointer = -1
             sim.releasePour()
@@ -240,6 +251,17 @@ class TapperInputController(
     }
 
     override fun keyDown(keycode: Int): Boolean {
+        if (startupSplash.isActive) {
+            if (keycode == Input.Keys.BACK || keycode == Input.Keys.ESCAPE) {
+                return false
+            }
+            if (keycode == Input.Keys.ENTER || keycode == Input.Keys.SPACE || keycode == Input.Keys.DPAD_CENTER) {
+                if (startupSplash.skip()) {
+                    onSplashSkipped()
+                }
+            }
+            return true
+        }
         when (keycode) {
             Input.Keys.BACK, Input.Keys.ESCAPE, Input.Keys.P -> {
                 onBackPressed()
@@ -281,6 +303,7 @@ class TapperInputController(
     }
 
     override fun keyUp(keycode: Int): Boolean {
+        if (startupSplash.isActive) return true
         when (keycode) {
             Input.Keys.LEFT, Input.Keys.A -> {
                 leftKeyHeld = false

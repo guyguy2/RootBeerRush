@@ -54,6 +54,12 @@ class TapperHudAndModals(
     private var fullW = PerspectiveMapper.WORLD_W
     private var fullH = PerspectiveMapper.WORLD_H
 
+    private val splashBgColor = Color(GameUiPalette.BG_CANVAS)
+    private val splashAccentColor = Color(GameUiPalette.ACCENT_WARN)
+    private val splashSurfaceColor = Color(GameUiPalette.SURFACE_ELEVATED)
+    private val splashTextPrimary = Color(GameUiPalette.TEXT_PRIMARY)
+    private val splashTextSecondary = Color(GameUiPalette.TEXT_SECONDARY)
+
     private val logoTexture: Texture? = run {
         val f = Gdx.files.internal("images/happy_puppy_logo.png")
         if (f.exists()) {
@@ -569,6 +575,130 @@ class TapperHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", primaryBtn.x + 82f, primaryBtn.y + 24f, 0.44f, GameUiPalette.BG_CANVAS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET", secondaryBtn.x + 82f, secondaryBtn.y + 24f, 0.44f, GameUiPalette.BG_CANVAS)
         batch.end()
+    }
+
+    fun renderStartupSplash(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        backdropAlpha: Float,
+        contentAlpha: Float,
+        contentScale: Float,
+        progress: Float,
+    ) {
+        val bgAlpha = backdropAlpha.coerceIn(0f, 1f)
+        val fgAlpha = contentAlpha.coerceIn(0f, 1f)
+        if (bgAlpha <= 0.001f && fgAlpha <= 0.001f) return
+
+        val cx = PerspectiveMapper.WORLD_W * 0.5f
+        val scale = contentScale.coerceIn(0.85f, 1.05f)
+
+        val mascotY = 398f
+        val studioTitleY = 302f
+        val presentsY = 272f
+        val dividerY = 248f
+        val gameTitleY = 206f
+        val taglineY = 166f
+        val barW = 240f
+        val barH = 5f
+        val barY = 104f
+        val skipHintY = 68f
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+
+        if (bgAlpha > 0.001f) {
+            splashBgColor.set(GameUiPalette.BG_CANVAS).apply { a = bgAlpha }
+            shapes.color = splashBgColor
+            shapes.rect(leftX, bottomY, fullW, fullH)
+        }
+
+        if (fgAlpha > 0.001f) {
+            // Warm amber ambient halos behind the Happy Puppy mascot
+            splashAccentColor.set(GameUiPalette.ACCENT_WARN).apply { a = 0.07f * fgAlpha }
+            shapes.color = splashAccentColor
+            shapes.circle(cx, mascotY, 96f * scale, 36)
+            splashAccentColor.a = 0.13f * fgAlpha
+            shapes.color = splashAccentColor
+            shapes.circle(cx, mascotY, 66f * scale, 32)
+
+            // Warm amber divider pill between studio credit and game title
+            splashAccentColor.set(GameUiPalette.ACCENT_WARN).apply { a = 0.78f * fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - 32f,
+                y = dividerY - 1.5f,
+                w = 64f,
+                h = 3f,
+                radius = 1.5f,
+                color = splashAccentColor,
+            )
+
+            // Bottom progress track + fill
+            splashSurfaceColor.set(GameUiPalette.SURFACE_ELEVATED).apply { a = fgAlpha }
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes = shapes,
+                x = cx - barW * 0.5f,
+                y = barY,
+                w = barW,
+                h = barH,
+                radius = barH * 0.5f,
+                color = splashSurfaceColor,
+            )
+            val clampedProgress = progress.coerceIn(0f, 1f)
+            val fillW = (barW * clampedProgress).coerceAtLeast(if (clampedProgress > 0f) barH else 0f)
+            if (fillW > 0f) {
+                splashAccentColor.set(GameUiPalette.ACCENT_WARN).apply { a = fgAlpha }
+                GameUiPrimitives.drawRoundedRectFilled(
+                    shapes = shapes,
+                    x = cx - barW * 0.5f,
+                    y = barY,
+                    w = fillW,
+                    h = barH,
+                    radius = barH * 0.5f,
+                    color = splashAccentColor,
+                )
+            }
+        }
+        shapes.end()
+
+        if (fgAlpha <= 0.001f) return
+
+        splashTextPrimary.set(GameUiPalette.TEXT_PRIMARY).apply { a = fgAlpha }
+        splashTextSecondary.set(GameUiPalette.TEXT_SECONDARY).apply { a = fgAlpha }
+        splashAccentColor.set(GameUiPalette.ACCENT_WARN).apply { a = fgAlpha }
+
+        batch.begin()
+        val tex = logoTexture
+        if (tex != null) {
+            val aspect = tex.width.toFloat() / tex.height.coerceAtLeast(1).toFloat()
+            val drawW = 192f * scale
+            val drawH = drawW / aspect
+            batch.setColor(1f, 1f, 1f, fgAlpha)
+            batch.draw(tex, cx - drawW * 0.5f, mascotY - drawH * 0.5f, drawW, drawH)
+            batch.setColor(1f, 1f, 1f, 1f)
+        }
+
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "HAPPY PUPPY APPS", cx, studioTitleY, 0.56f, splashTextPrimary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "PRESENTS", cx, presentsY, 0.36f, splashTextSecondary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "ROOT BEER RUSH", cx, gameTitleY, 0.92f, splashAccentColor,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "POUR FAST. CATCH EMPTIES. WATCH THE SHOW.", cx, taglineY, 0.38f, splashTextSecondary,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "TAP TO SKIP", cx, skipHintY, 0.34f, splashTextSecondary,
+        )
+        batch.end()
+
+        font.data.setScale(1f)
+        font.color = Color.WHITE
     }
 
     fun dispose() {

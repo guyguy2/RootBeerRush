@@ -25,6 +25,7 @@ import com.happypuppy.rootbeerrush.sim.TapperSimulation
 import com.happypuppy.rootbeerrush.ui.ActiveSheet
 import com.happypuppy.rootbeerrush.ui.AppBuildInfo
 import com.happypuppy.rootbeerrush.ui.GameUiPalette
+import com.happypuppy.rootbeerrush.ui.StartupSplashController
 import com.happypuppy.rootbeerrush.ui.TapperHudAndModals
 
 class RootBeerRushGdxGame(
@@ -50,6 +51,7 @@ class RootBeerRushGdxGame(
     private lateinit var hudAndModals: TapperHudAndModals
     private lateinit var inputController: TapperInputController
 
+    private val startupSplash = StartupSplashController()
     private val frameEvents = ArrayList<TapperEvent>(16)
     private val shakeOffset = FloatArray(2)
     private var visibleLeftX = 0f
@@ -146,7 +148,9 @@ class RootBeerRushGdxGame(
             viewport = viewport,
             sim = simulation,
             ui = hudAndModals,
+            startupSplash = startupSplash,
             onBackPressed = { handleBackNavigation() },
+            onSplashSkipped = { audio.playUiClick() },
         ).apply {
             controlMode = hudAndModals.settings.controlMode
         }
@@ -215,28 +219,34 @@ class RootBeerRushGdxGame(
         val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, 0.05f)
         val effectiveReducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
 
-        if (!hudAndModals.hasModalOpen) {
-            engine.update(rawDt)
+        if (startupSplash.isActive) {
+            startupSplash.step(rawDt, effectiveReducedMotion)
+            frameEvents.clear()
+        } else {
+            if (!hudAndModals.hasModalOpen) {
+                engine.update(rawDt)
+            }
+            frameEvents.clear()
+            simulation.drainEvents(frameEvents)
+            if (frameEvents.isNotEmpty()) {
+                audio.handleEvents(frameEvents)
+                renderer.emitFromEvents(frameEvents, effectiveReducedMotion)
+            }
         }
-        audio.updateMusicForPhase(simulation.phase, hudAndModals.hasModalOpen)
-
-        frameEvents.clear()
-        simulation.drainEvents(frameEvents)
-        if (frameEvents.isNotEmpty()) {
-            audio.handleEvents(frameEvents)
-            renderer.emitFromEvents(frameEvents, effectiveReducedMotion)
-        }
+        audio.updateMusicForPhase(simulation.phase, hudAndModals.hasModalOpen || startupSplash.isActive)
 
         if (simulation.highScore > savedBestScore) {
             savedBestScore = simulation.highScore
             repository.saveHighScore(savedBestScore)
         }
 
-        renderer.updateVfx(rawDt, effectiveReducedMotion)
-        if (!hudAndModals.hasModalOpen) {
-            audio.update(rawDt)
+        if (!startupSplash.isActive) {
+            renderer.updateVfx(rawDt, effectiveReducedMotion)
+            if (!hudAndModals.hasModalOpen) {
+                audio.update(rawDt)
+            }
+            audio.updateShake(rawDt, shakeOffset)
         }
-        audio.updateShake(rawDt, shakeOffset)
 
         camera.position.set(
             PerspectiveMapper.WORLD_W * 0.5f + shakeOffset[0],
@@ -256,27 +266,47 @@ class RootBeerRushGdxGame(
         shapes.projectionMatrix = camera.combined
         batch.projectionMatrix = camera.combined
 
-        renderer.render(
-            shapes = shapes,
-            batch = batch,
-            font = font,
-            layout = layout,
-            sim = simulation,
-            leftX = visibleLeftX,
-            bottomY = visibleBottomY,
-            worldW = viewport.worldWidth,
-            worldH = viewport.worldHeight,
-        )
+        if (!startupSplash.isActive || startupSplash.isRevealingUnderlying) {
+            renderer.render(
+                shapes = shapes,
+                batch = batch,
+                font = font,
+                layout = layout,
+                sim = simulation,
+                leftX = visibleLeftX,
+                bottomY = visibleBottomY,
+                worldW = viewport.worldWidth,
+                worldH = viewport.worldHeight,
+            )
 
-        inputController.renderClassicPadOverlay(shapes, batch, font, layout)
+            inputController.renderClassicPadOverlay(shapes, batch, font, layout)
 
-        // Reset camera shake before HUD/modals so UI never wobbles
-        camera.position.set(PerspectiveMapper.WORLD_W * 0.5f, PerspectiveMapper.WORLD_H * 0.5f, 0f)
-        camera.update()
-        shapes.projectionMatrix = camera.combined
-        batch.projectionMatrix = camera.combined
+            // Reset camera shake before HUD/modals so UI never wobbles
+            camera.position.set(PerspectiveMapper.WORLD_W * 0.5f, PerspectiveMapper.WORLD_H * 0.5f, 0f)
+            camera.update()
+            shapes.projectionMatrix = camera.combined
+            batch.projectionMatrix = camera.combined
 
-        hudAndModals.render(shapes, batch, font, layout, simulation.hudSnapshot())
+            hudAndModals.render(shapes, batch, font, layout, simulation.hudSnapshot())
+        }
+
+        if (startupSplash.isActive) {
+            camera.position.set(PerspectiveMapper.WORLD_W * 0.5f, PerspectiveMapper.WORLD_H * 0.5f, 0f)
+            camera.update()
+            shapes.projectionMatrix = camera.combined
+            batch.projectionMatrix = camera.combined
+
+            hudAndModals.renderStartupSplash(
+                shapes = shapes,
+                batch = batch,
+                font = font,
+                layout = layout,
+                backdropAlpha = startupSplash.backdropAlpha,
+                contentAlpha = startupSplash.contentAlpha,
+                contentScale = startupSplash.contentScale,
+                progress = startupSplash.progress,
+            )
+        }
 
         if (!firstFrameNotified) {
             firstFrameNotified = true
