@@ -26,7 +26,7 @@ A family-friendly 1980s retro-neon soda counter arcade game for Android built in
   - **Direct-Touch (Default):** Tap or hold any of the 4 right-side keg stations to jump and pour; tap or drag along any bar lane to dash out for tips or intercept empty mugs.
   - **Classic Arcade Pad:** Switch in Settings to a left-thumb 4-way D-pad + right-thumb `POUR` button (plus full hardware keyboard support with Arrows/`WASD` + `Space`).
 - **Audio, Haptics & Accessibility:**
-  - 12 normalized retro arcade `.wav` sound effects (`pour`, `slide`, `catch_mug`, `gulp`, `door_exit`, `shatter`, `tip`, `show_fanfare`, `stage_clear`, `life_lost`, `bonus_swap`, `ui_click`) with cooldown throttling, plus a seamless 135 BPM chiptune ragtime background music loop (`arcade_theme.wav`) with dedicated Sound & Music toggles.
+  - Normalized retro arcade `.wav` sound effects (pour, slide, catch, gulp, shatter variants, tips, fanfares, life/stage cues) with cooldown throttling, plus a seamless 135 BPM chiptune ragtime background music loop (`arcade_theme.wav`) with dedicated Sound & Music toggles.
   - Android haptic feedback and Reduced Motion compliance (honoring both system `ANIMATOR_DURATION_SCALE == 0` and the in-game toggle).
   - Auto-pause on background and Android Back key, tabular numerals in the Option A dark-first HUD, and corruption-safe local `Preferences`.
 
@@ -40,7 +40,7 @@ app/src/main/
 │   ├── fonts/          # 36px anti-aliased BMFont with fixed-width digits (arcade_ui.fnt + .png)
 │   ├── images/         # Happy Puppy Apps brand badge
 │   ├── music/          # Looping chiptune ragtime BGM (arcade_theme.wav)
-│   ├── sfx/            # 12 normalized retro arcade WAV SFX
+│   ├── sfx/            # 17 normalized retro arcade WAV SFX
 │   └── sprites/        # 16-bit venue backdrops, bartender/patron sprites, kegs, doors, mugs, tips, cans
 ├── res/                # Adaptive vector launcher icon, splash icon, #0B1020 zero-flash styles
 └── java/com/happypuppy/rootbeerrush/
@@ -77,7 +77,7 @@ adb -s emulator-5564 shell am start -W -n com.happypuppy.rootbeerrush/.AndroidLa
 - **Language:** Kotlin (JVM 17)
 - **Android SDK:** `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`
 - **Build:** Android Gradle Plugin `9.5.2`, Gradle `9.9.2`, R8 minification + resource shrinking, 16 KB ELF aligned `arm64-v8a` & `x86_64`
-- **Testing:** JUnit `4.13.2` (21 JVM simulation & bonus-round unit tests)
+- **Testing:** JUnit 4 (JVM simulation & bonus-round unit tests)
 
 ## Privacy
 
