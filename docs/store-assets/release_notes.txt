@@ -1,2 +1,2 @@
-What's new in 1.0.3:
-- Tuned patron entry speed, pushback distance, and chug timing so served customers regularly drink and slide empty glasses back toward the tap while preserving quick door-snipe exits
+What's new in 1.0.4:
+- Added Happy Puppy Apps branding to the startup splash screen and in-game intro
