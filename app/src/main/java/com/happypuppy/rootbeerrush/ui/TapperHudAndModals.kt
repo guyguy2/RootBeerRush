@@ -534,7 +534,9 @@ class TapperHudAndModals(
 
         batch.begin()
         if (logoTexture != null) {
-            batch.draw(logoTexture, cx - 36f, modalCard.y + 286f, 72f, 72f)
+            val logoH = 72f
+            val logoW = logoH * (logoTexture.width.toFloat() / logoTexture.height.coerceAtLeast(1).toFloat())
+            batch.draw(logoTexture, cx - logoW * 0.5f, modalCard.y + 286f, logoW, logoH)
         }
         GameUiPrimitives.drawCenteredText(batch, font, layout, "ROOT BEER RUSH", cx, modalCard.y + 260f, 0.68f, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(
