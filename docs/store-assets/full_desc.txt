@@ -1,5 +1,7 @@
 Root Beer Rush is a fast-paced 1980s retro-neon soda counter arcade game built for smooth touch play on Android.
 
+100% offline-first and ad-free - no ads, no accounts, and no internet required.
+
 Step behind four busy root beer counters, pull the brass keg taps, and slide frothy mugs down the bar before thirsty patrons reach your end. Dash down the lanes to grab generous cash tips and catch sliding empty mugs before they crash!
 
 KEY FEATURES
