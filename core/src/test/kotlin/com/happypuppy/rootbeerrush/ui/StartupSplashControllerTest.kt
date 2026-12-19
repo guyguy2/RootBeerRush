@@ -143,6 +143,8 @@ class StartupSplashControllerTest {
 
     private fun resolveAppDir(): File {
         val cwd = File(System.getProperty("user.dir") ?: ".")
-        return if (File(cwd, "src/main/res").exists()) cwd else File(cwd, "app")
+        return listOf(cwd, File(cwd, "app"), File(cwd, "../app"))
+            .firstOrNull { File(it, "src/main/res").exists() }
+            ?: File(cwd, "app")
     }
 }

@@ -25,6 +25,7 @@ import com.happypuppy.rootbeerrush.sim.TapperSimulation
 import com.happypuppy.rootbeerrush.ui.ActiveSheet
 import com.happypuppy.rootbeerrush.ui.AppBuildInfo
 import com.happypuppy.rootbeerrush.ui.GameUiPalette
+import com.happypuppy.rootbeerrush.ui.SafeInsets
 import com.happypuppy.rootbeerrush.ui.StartupSplashController
 import com.happypuppy.rootbeerrush.ui.TapperHudAndModals
 
@@ -33,6 +34,8 @@ class RootBeerRushGdxGame(
     private val onRateApp: () -> Unit = {},
     private val onOpenPrivacyPolicy: () -> Unit = {},
     private val onFirstFrameRendered: () -> Unit = {},
+    private val safeInsetsPxProvider: ((SafeInsets) -> Unit)? = null,
+    private val onHapticTap: ((Int) -> Unit)? = null,
 ) : ApplicationAdapter() {
 
     private lateinit var camera: OrthographicCamera
@@ -54,8 +57,12 @@ class RootBeerRushGdxGame(
     private val startupSplash = StartupSplashController()
     private val frameEvents = ArrayList<TapperEvent>(16)
     private val shakeOffset = FloatArray(2)
+    private val scratchInsets = SafeInsets()
     private var visibleLeftX = 0f
     private var visibleBottomY = 0f
+    private var lastSafeLeftWorld = -1f
+    private var lastSafeRightWorld = -1f
+    private var lastSafeTopWorld = -1f
     private var savedBestScore = 0
     private var systemReducedMotion = buildInfo.systemReducedMotion
     private var firstFrameNotified = false
@@ -89,7 +96,7 @@ class RootBeerRushGdxGame(
         engine = TapperEngine(simulation)
         sprites = TapperSprites()
         renderer = TapperRenderer(sprites)
-        audio = TapperAudioController().apply {
+        audio = TapperAudioController(onHapticTap = onHapticTap).apply {
             load()
             soundEnabled = savedSettings.soundEnabled
             musicEnabled = savedSettings.musicEnabled
@@ -192,6 +199,7 @@ class RootBeerRushGdxGame(
 
     private fun applyEdgeToEdgeViewport(width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
+        if (!::viewport.isInitialized || !::camera.isInitialized || !::hudAndModals.isInitialized) return
         viewport.update(width, height, false)
         val extraW = (viewport.worldWidth - PerspectiveMapper.WORLD_W).coerceAtLeast(0f)
         val extraH = (viewport.worldHeight - PerspectiveMapper.WORLD_H).coerceAtLeast(0f)
@@ -203,19 +211,57 @@ class RootBeerRushGdxGame(
             0f,
         )
         camera.update()
+        applySafeInsets()
+    }
+
+    private fun applySafeInsets() {
+        if (!::viewport.isInitialized || !::hudAndModals.isInitialized) return
+        val w = Gdx.graphics.width.coerceAtLeast(1).toFloat()
+        val h = Gdx.graphics.height.coerceAtLeast(1).toFloat()
+        val scaleX = viewport.worldWidth / w
+        val scaleY = viewport.worldHeight / h
+        scratchInsets.set(0f, 0f, 0f, 0f)
+        val provider = safeInsetsPxProvider
+        val safeLeftWorld: Float
+        val safeRightWorld: Float
+        val safeTopWorld: Float
+        if (provider != null) {
+            provider(scratchInsets)
+            safeLeftWorld = scratchInsets.left * scaleX
+            safeRightWorld = scratchInsets.right * scaleX
+            safeTopWorld = scratchInsets.top * scaleY
+        } else {
+            safeLeftWorld = Gdx.graphics.safeInsetLeft.toFloat() * scaleX
+            safeRightWorld = Gdx.graphics.safeInsetRight.toFloat() * scaleX
+            safeTopWorld = Gdx.graphics.safeInsetTop.toFloat() * scaleY
+        }
+        if (safeLeftWorld == lastSafeLeftWorld &&
+            safeRightWorld == lastSafeRightWorld &&
+            safeTopWorld == lastSafeTopWorld
+        ) {
+            return
+        }
+        lastSafeLeftWorld = safeLeftWorld
+        lastSafeRightWorld = safeRightWorld
+        lastSafeTopWorld = safeTopWorld
         hudAndModals.updateViewportBounds(
             visibleLeftX = visibleLeftX,
             visibleBottomY = visibleBottomY,
             worldW = viewport.worldWidth,
             worldH = viewport.worldHeight,
+            safeLeft = safeLeftWorld,
+            safeRight = safeRightWorld,
+            safeTop = safeTopWorld,
         )
     }
 
     override fun resize(width: Int, height: Int) {
+        lastSafeLeftWorld = -1f
         applyEdgeToEdgeViewport(width, height)
     }
 
     override fun render() {
+        applySafeInsets()
         val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, 0.05f)
         val effectiveReducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
 

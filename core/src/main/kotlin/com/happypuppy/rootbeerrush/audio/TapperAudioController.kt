@@ -24,7 +24,9 @@ interface AudioBackend {
     fun dispose()
 }
 
-private class GdxAudioBackend : AudioBackend {
+private class GdxAudioBackend(
+    private val onHapticTap: ((Int) -> Unit)? = null,
+) : AudioBackend {
     private val sounds = HashMap<String, Sound>(20)
     private var bgm: Music? = null
 
@@ -72,6 +74,11 @@ private class GdxAudioBackend : AudioBackend {
     }
 
     override fun vibrate(ms: Int) {
+        val custom = onHapticTap
+        if (custom != null) {
+            custom(ms)
+            return
+        }
         try {
             Gdx.input.vibrate(ms)
         } catch (_: Exception) {
@@ -99,7 +106,7 @@ class TapperAudioController(
     private val backend: AudioBackend,
     private val rng: Random = Random(99),
 ) {
-    constructor() : this(GdxAudioBackend(), Random(99))
+    constructor(onHapticTap: ((Int) -> Unit)? = null) : this(GdxAudioBackend(onHapticTap), Random(99))
 
     private val loadedSounds = HashSet<String>(24)
     private val lastPlayedMs = HashMap<String, Long>(24)

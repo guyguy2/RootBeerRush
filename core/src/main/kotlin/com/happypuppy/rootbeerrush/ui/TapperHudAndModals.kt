@@ -14,11 +14,26 @@ import com.happypuppy.rootbeerrush.sim.GamePhase
 import com.happypuppy.rootbeerrush.sim.TapperHudSnapshot
 import com.happypuppy.rootbeerrush.sim.TapperSimulation
 
+data class SafeInsets(
+    var left: Float = 0f,
+    var right: Float = 0f,
+    var top: Float = 0f,
+    var bottom: Float = 0f,
+) {
+    fun set(left: Float, right: Float, top: Float, bottom: Float) {
+        this.left = left
+        this.right = right
+        this.top = top
+        this.bottom = bottom
+    }
+}
+
 data class AppBuildInfo(
     val versionName: String,
     val versionCode: Long,
     val systemReducedMotion: Boolean = false,
     val systemReducedMotionProvider: () -> Boolean = { systemReducedMotion },
+    val storeLabel: String = "Google Play",
 )
 
 enum class ActiveSheet {
@@ -53,6 +68,9 @@ class TapperHudAndModals(
     private var bottomY = 0f
     private var fullW = PerspectiveMapper.WORLD_W
     private var fullH = PerspectiveMapper.WORLD_H
+    private var safeInsetLeft = 0f
+    private var safeInsetRight = 0f
+    private var safeInsetTop = 0f
 
     private val splashBgColor = Color(GameUiPalette.BG_CANVAS)
     private val splashAccentColor = Color(GameUiPalette.ACCENT_WARN)
@@ -95,11 +113,22 @@ class TapperHudAndModals(
     val hasModalOpen: Boolean
         get() = activeSheet != ActiveSheet.NONE
 
-    fun updateViewportBounds(visibleLeftX: Float, visibleBottomY: Float, worldW: Float, worldH: Float) {
+    fun updateViewportBounds(
+        visibleLeftX: Float,
+        visibleBottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        safeTop: Float = 0f,
+    ) {
         leftX = visibleLeftX
         bottomY = visibleBottomY
         fullW = worldW
         fullH = worldH
+        safeInsetLeft = safeLeft.coerceAtLeast(0f)
+        safeInsetRight = safeRight.coerceAtLeast(0f)
+        safeInsetTop = safeTop.coerceAtLeast(0f)
     }
 
     fun closeSheet() {
@@ -114,15 +143,15 @@ class TapperHudAndModals(
         snap: TapperHudSnapshot,
     ) {
         val topY = bottomY + fullH
-        val hudY = topY - PerspectiveMapper.HUD_HEIGHT
-        val safeLeft = leftX + 24f
-        val safeRight = leftX + fullW - 24f
+        val hudY = topY - safeInsetTop - PerspectiveMapper.HUD_HEIGHT
+        val safeLeft = leftX + maxOf(24f, safeInsetLeft + 8f)
+        val safeRight = leftX + fullW - maxOf(24f, safeInsetRight + 8f)
 
         // 1. Top HUD Bar
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = GameUiPalette.SURFACE_HUD
-        shapes.rect(leftX, hudY, fullW, PerspectiveMapper.HUD_HEIGHT)
+        shapes.rect(leftX, hudY, fullW, PerspectiveMapper.HUD_HEIGHT + safeInsetTop)
         shapes.color = GameUiPalette.BORDER_SUBTLE
         shapes.rect(leftX, hudY, fullW, 2f)
 
@@ -548,7 +577,21 @@ class TapperHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRO 80S SODA COUNTER ARCADE ACTION", cx, modalCard.y + 154f, 0.36f, GameUiPalette.TEXT_PRIMARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", privacyBtnRect.x + 96f, privacyBtnRect.y + 24f, 0.38f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RATE ON PLAY", rateBtnRect.x + 96f, rateBtnRect.y + 24f, 0.38f, GameUiPalette.ACCENT_WARN)
+        val rateLabel = if (buildInfo.storeLabel.equals("Google Play", ignoreCase = true)) {
+            "RATE ON PLAY"
+        } else {
+            "RATE ON ${buildInfo.storeLabel.uppercase()}"
+        }
+        val baseScale = 0.38f
+        font.data.setScale(baseScale)
+        layout.setText(font, rateLabel)
+        val maxRateW = rateBtnRect.w - 16f
+        val rateScale = if (layout.width > maxRateW && layout.width > 0f) {
+            baseScale * (maxRateW / layout.width)
+        } else {
+            baseScale
+        }
+        GameUiPrimitives.drawCenteredText(batch, font, layout, rateLabel, rateBtnRect.x + 96f, rateBtnRect.y + 24f, rateScale, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", cx, closeSheetBtnRect.y + 24f, 0.48f, GameUiPalette.BG_CANVAS)
         batch.end()
     }

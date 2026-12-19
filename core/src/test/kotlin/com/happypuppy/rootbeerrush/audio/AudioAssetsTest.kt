@@ -16,6 +16,7 @@ class AudioAssetsTest {
         val candidates = listOf(
             File("src/main/assets/sfx"),
             File("app/src/main/assets/sfx"),
+            File("../app/src/main/assets/sfx"),
         )
         return candidates.firstOrNull { it.isDirectory }
             ?: error("Could not locate assets/sfx directory from working dir ${System.getProperty("user.dir")}")
