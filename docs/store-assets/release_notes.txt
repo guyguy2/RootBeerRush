@@ -1,2 +1,3 @@
-What's new in 1.0.4:
-- Added Happy Puppy Apps branding to the startup splash screen and in-game intro
+What's new in 1.0.6:
+- Made Stage 1 easier with a shorter wave, fewer simultaneous patrons, stronger pushback (fewer returning glasses), and slower returning empty mugs
+- Smoothed the Stage 2 difficulty ramp into Stage 3

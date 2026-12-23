@@ -72,7 +72,7 @@ class TapperSimulationTest {
         sim.spawnMugForTest(barIndex = 1, x = 0.74f, type = MugType.FULL, speed = -0.86f)
         stepSeconds(sim, 0.20f)
         assertEquals(PatronState.PUSHED_BACK, patron.state)
-        stepSeconds(sim, 0.35f)
+        stepSeconds(sim, 0.45f)
         assertTrue(patron.x < 0.62f)
         assertEquals(PatronState.DRINKING, patron.state)
         assertEquals(VenueTheme.SALOON.servePoints, sim.score)
@@ -107,7 +107,7 @@ class TapperSimulationTest {
     }
 
     @Test
-    fun promptlyServedWavePatronDrinksAndReturnsEmptyMug() {
+    fun promptlyServedStageOneWavePatronExitsWithoutEmptyMug() {
         val sim = newSim(seed = 42)
         var guard = 0
         while (sim.patrons.isEmpty() && guard < 180) {
@@ -119,6 +119,31 @@ class TapperSimulationTest {
         val bar = patron.barIndex
 
         stepSeconds(sim, 0.35f)
+        sim.jumpToBarAndPour(bar)
+        stepSeconds(sim, TapperSimulation.POUR_FILL_TIME + 0.02f)
+        sim.releasePour()
+        sim.moveBar(1)
+
+        stepSeconds(sim, 1.8f)
+        assertEquals(PatronState.EXITED, patron.state)
+        assertTrue(sim.mugs.none { it.barIndex == bar && it.type == MugType.EMPTY })
+        assertEquals(GamePhase.PLAYING, sim.phase)
+    }
+
+    @Test
+    fun advancedWavePatronDrinksAndReturnsEmptyMug() {
+        val sim = newSim(seed = 42)
+        var guard = 0
+        while (sim.patrons.isEmpty() && guard < 180) {
+            sim.step(1f / 60f)
+            guard++
+        }
+        assertTrue(sim.patrons.isNotEmpty())
+        val patron = sim.patrons.first()
+        val bar = patron.barIndex
+
+        // Let the patron walk past Stage 1's 0.24 pushback threshold before serving
+        patron.x = 0.42f
         sim.jumpToBarAndPour(bar)
         stepSeconds(sim, TapperSimulation.POUR_FILL_TIME + 0.02f)
         sim.releasePour()
@@ -305,5 +330,33 @@ class TapperSimulationTest {
         val loop2 = VenueCatalog.forStage(9)
         assertEquals(VenueTheme.SALOON, loop2.venue)
         assertTrue(loop2.patronSpeed > VenueCatalog.forStage(1).patronSpeed)
+    }
+
+    @Test
+    fun stageOneWarmUpAndStageTwoBridgeRampSmoothlyIntoStageThree() {
+        val s1 = VenueCatalog.forStage(1)
+        val s2 = VenueCatalog.forStage(2)
+        val s3 = VenueCatalog.forStage(3)
+
+        assertEquals(6, s1.totalPatrons)
+        assertEquals(3, s1.maxConcurrentPatrons)
+        assertEquals(3.00f, s1.spawnIntervalSec, 0.001f)
+        assertEquals(0.045f, s1.patronSpeed, 0.001f)
+        assertEquals(0.24f, s1.pushbackDist, 0.001f)
+        assertEquals(0.26f, s1.emptyMugSpeed, 0.001f)
+
+        assertEquals(9, s2.totalPatrons)
+        assertEquals(4, s2.maxConcurrentPatrons)
+        assertEquals(2.45f, s2.spawnIntervalSec, 0.001f)
+        assertEquals(0.054f, s2.patronSpeed, 0.001f)
+        assertEquals(0.17f, s2.pushbackDist, 0.001f)
+        assertEquals(0.32f, s2.emptyMugSpeed, 0.001f)
+
+        assertTrue(s1.totalPatrons < s2.totalPatrons && s2.totalPatrons < s3.totalPatrons)
+        assertTrue(s1.maxConcurrentPatrons < s2.maxConcurrentPatrons && s2.maxConcurrentPatrons < s3.maxConcurrentPatrons)
+        assertTrue(s1.spawnIntervalSec > s2.spawnIntervalSec && s2.spawnIntervalSec > s3.spawnIntervalSec)
+        assertTrue(s1.patronSpeed < s2.patronSpeed && s2.patronSpeed < s3.patronSpeed)
+        assertTrue(s1.pushbackDist > s2.pushbackDist && s2.pushbackDist > s3.pushbackDist)
+        assertTrue(s1.emptyMugSpeed < s2.emptyMugSpeed && s2.emptyMugSpeed < s3.emptyMugSpeed)
     }
 }
