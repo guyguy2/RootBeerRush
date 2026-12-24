@@ -556,6 +556,7 @@ class TapperHudAndModals(
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, modalCard, GameUiPalette.ACCENT_WARN)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - 186f, modalCard.y + 172f, 372f, 28f, 14f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, privacyBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, rateBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, closeSheetBtnRect, GameUiPalette.ACCENT_PRIMARY, 12f)
@@ -570,10 +571,15 @@ class TapperHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "ROOT BEER RUSH", cx, modalCard.y + 260f, 0.68f, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
-            "v${buildInfo.versionName} (${buildInfo.versionCode})  -  HAPPYPUPPYAPPS",
+            "v${buildInfo.versionName} (${buildInfo.versionCode})  -  HAPPY PUPPY APPS",
             cx, modalCard.y + 222f, 0.38f, GameUiPalette.TEXT_SECONDARY,
         )
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "OFFLINE-FIRST  -  NO DATA COLLECTED", cx, modalCard.y + 186f, 0.40f, GameUiPalette.ACCENT_SUCCESS)
+        val trustText = "OFFLINE - AD-FREE - NO DATA COLLECTED"
+        val baseTrustScale = 0.40f
+        font.data.setScale(baseTrustScale)
+        layout.setText(font, trustText)
+        val trustScale = if (layout.width > 348f && layout.width > 0f) baseTrustScale * (348f / layout.width) else baseTrustScale
+        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, cx, modalCard.y + 186f, trustScale, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRO 80S SODA COUNTER ARCADE ACTION", cx, modalCard.y + 154f, 0.36f, GameUiPalette.TEXT_PRIMARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", privacyBtnRect.x + 96f, privacyBtnRect.y + 24f, 0.38f, GameUiPalette.TEXT_PRIMARY)
