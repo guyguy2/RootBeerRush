@@ -77,11 +77,13 @@ class RootBeerRushGdxGame(
         font = if (fontFile.exists()) {
             BitmapFont(fontFile).apply {
                 region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                setUseIntegerPositions(false)
                 setFixedWidthGlyphs("0123456789")
             }
         } else {
             BitmapFont().apply {
                 region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                setUseIntegerPositions(false)
                 setFixedWidthGlyphs("0123456789")
             }
         }

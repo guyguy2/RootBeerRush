@@ -81,18 +81,60 @@ object GameUiPrimitives {
         card: HitRect,
         accentBorder: Color = GameUiPalette.ACCENT_PRIMARY,
     ) {
+        drawModalBackdropAndCard(
+            shapes, leftX, bottomY, worldW, worldH,
+            card.x, card.y, card.w, card.h, accentBorder,
+        )
+    }
+
+    fun drawModalBackdropAndCard(
+        shapes: ShapeRenderer,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        card: UiRect,
+        accentBorder: Color = GameUiPalette.ACCENT_PRIMARY,
+    ) {
+        drawModalBackdropAndCard(
+            shapes, leftX, bottomY, worldW, worldH,
+            card.x, card.y, card.w, card.h, accentBorder,
+        )
+    }
+
+    private fun drawModalBackdropAndCard(
+        shapes: ShapeRenderer,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        cardX: Float,
+        cardY: Float,
+        cardW: Float,
+        cardH: Float,
+        accentBorder: Color,
+    ) {
         enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = GameUiPalette.SCRIM_MODAL
         shapes.rect(leftX, bottomY, worldW, worldH)
-        drawRoundedRectFilled(shapes, card.x - 2f, card.y - 2f, card.w + 4f, card.h + 4f, 18f, accentBorder)
-        drawRoundedRectFilled(shapes, card.x, card.y, card.w, card.h, 16f, GameUiPalette.SURFACE_CARD)
+        drawRoundedRectFilled(shapes, cardX - 2f, cardY - 2f, cardW + 4f, cardH + 4f, 18f, accentBorder)
+        drawRoundedRectFilled(shapes, cardX, cardY, cardW, cardH, 16f, GameUiPalette.SURFACE_CARD)
         shapes.end()
     }
 
     fun drawButtonFilled(
         shapes: ShapeRenderer,
         rect: HitRect,
+        bg: Color,
+        radius: Float = 12f,
+    ) {
+        drawRoundedRectFilled(shapes, rect.x, rect.y, rect.w, rect.h, radius, bg)
+    }
+
+    fun drawButtonFilled(
+        shapes: ShapeRenderer,
+        rect: UiRect,
         bg: Color,
         radius: Float = 12f,
     ) {
