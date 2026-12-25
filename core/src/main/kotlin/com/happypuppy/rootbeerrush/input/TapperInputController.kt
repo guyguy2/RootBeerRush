@@ -14,11 +14,12 @@ import com.happypuppy.rootbeerrush.sim.BonusPhase
 import com.happypuppy.rootbeerrush.sim.ControlMode
 import com.happypuppy.rootbeerrush.sim.GamePhase
 import com.happypuppy.rootbeerrush.sim.TapperSimulation
+import com.happypuppy.rootbeerrush.ui.ClassicPadLayout
 import com.happypuppy.rootbeerrush.ui.GameUiPalette
 import com.happypuppy.rootbeerrush.ui.GameUiPrimitives
-import com.happypuppy.rootbeerrush.ui.HitRect
 import com.happypuppy.rootbeerrush.ui.StartupSplashController
 import com.happypuppy.rootbeerrush.ui.TapperHudAndModals
+import com.happypuppy.rootbeerrush.ui.TapperUiIcons
 import kotlin.math.abs
 
 /**
@@ -46,14 +47,20 @@ class TapperInputController(
     private var padMovePointer = -1
     private var padDirX = 0f
 
-    // Classic Arcade Pad geometry (in 960x540 Y-up virtual world)
-    private val padUp = HitRect(76f, 146f, 52f, 52f)
-    private val padDown = HitRect(76f, 32f, 52f, 52f)
-    private val padLeft = HitRect(20f, 89f, 52f, 52f)
-    private val padRight = HitRect(132f, 89f, 52f, 52f)
+    // Classic Arcade Pad geometry (shared with pure-Kotlin ClassicPadLayout)
+    private val padUp = ClassicPadLayout.padUp
+    private val padDown = ClassicPadLayout.padDown
+    private val padLeft = ClassicPadLayout.padLeft
+    private val padRight = ClassicPadLayout.padRight
     private val pourBtnCenterX = 870f
     private val pourBtnCenterY = 104f
     private val pourBtnRadius = 46f
+
+    private val padBgColor = Color(0.07f, 0.10f, 0.19f, 0.72f)
+    private val padActiveColor = Color(0.13f, 0.83f, 0.93f, 0.45f)
+    private val pourActiveColor = Color(0.96f, 0.62f, 0.04f, 0.88f)
+    private val pourIdleColor = Color(0.96f, 0.62f, 0.04f, 0.62f)
+    private val pourCoreColor = Color(0.71f, 0.33f, 0.04f, 0.90f)
 
     private var leftKeyHeld = false
     private var rightKeyHeld = false
@@ -70,43 +77,38 @@ class TapperInputController(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        val padBg = Color(0.07f, 0.10f, 0.19f, 0.72f)
-        val padActive = Color(0.13f, 0.83f, 0.93f, 0.45f)
-
-        GameUiPrimitives.drawButtonFilled(shapes, padUp, padBg, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, padDown, padBg, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, padUp, padBgColor, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, padDown, padBgColor, 10f)
         GameUiPrimitives.drawButtonFilled(
             shapes,
             padLeft,
-            if (padDirX < -0.1f) padActive else padBg,
+            if (padDirX < -0.1f) padActiveColor else padBgColor,
             10f,
         )
         GameUiPrimitives.drawButtonFilled(
             shapes,
             padRight,
-            if (padDirX > 0.1f) padActive else padBg,
+            if (padDirX > 0.1f) padActiveColor else padBgColor,
             10f,
         )
 
+        // Vector directional arrows (replaces raw ASCII ^ / v / < / >)
+        TapperUiIcons.drawDirectionArrowIcon(shapes, padUp.centerX, padUp.centerY, 0f, 1f, GameUiPalette.TEXT_PRIMARY)
+        TapperUiIcons.drawDirectionArrowIcon(shapes, padDown.centerX, padDown.centerY, 0f, -1f, GameUiPalette.TEXT_PRIMARY)
+        TapperUiIcons.drawDirectionArrowIcon(shapes, padLeft.centerX, padLeft.centerY, -1f, 0f, GameUiPalette.TEXT_PRIMARY)
+        TapperUiIcons.drawDirectionArrowIcon(shapes, padRight.centerX, padRight.centerY, 1f, 0f, GameUiPalette.TEXT_PRIMARY)
+
         // Right POUR circular button
-        shapes.color = if (pourPointer != -1) {
-            Color(0.96f, 0.62f, 0.04f, 0.88f)
-        } else {
-            Color(0.96f, 0.62f, 0.04f, 0.62f)
-        }
+        shapes.color = if (pourPointer != -1) pourActiveColor else pourIdleColor
         shapes.circle(pourBtnCenterX, pourBtnCenterY, pourBtnRadius, 28)
         shapes.color = GameUiPalette.TEXT_PRIMARY
         shapes.circle(pourBtnCenterX, pourBtnCenterY, pourBtnRadius - 4f, 28)
-        shapes.color = Color(0.71f, 0.33f, 0.04f, 0.90f)
+        shapes.color = pourCoreColor
         shapes.circle(pourBtnCenterX, pourBtnCenterY, pourBtnRadius - 7f, 28)
 
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "^", padUp.x + 26f, padUp.y + 26f, 0.56f)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "v", padDown.x + 26f, padDown.y + 26f, 0.48f)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "<", padLeft.x + 26f, padLeft.y + 26f, 0.54f)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, ">", padRight.x + 26f, padRight.y + 26f, 0.54f)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "POUR", pourBtnCenterX, pourBtnCenterY, 0.52f)
         batch.end()
     }

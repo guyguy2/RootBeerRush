@@ -153,7 +153,7 @@ class TapperHudAndModals(
             }
         }
 
-        // Pause button (>= 48x48 virtual units)
+        // Pause button (Tier 1 icon-only >= 48x48 virtual units)
         pauseBtnRect.set(
             safeRight - HudBarLayout.PAUSE_BTN_W,
             hudY + 4f,
@@ -162,6 +162,13 @@ class TapperHudAndModals(
         )
         if (snap.phase == GamePhase.PLAYING || snap.phase == GamePhase.BONUS_ROUND) {
             GameUiPrimitives.drawButtonFilled(shapes, pauseBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
+            TapperUiIcons.drawPauseIcon(
+                shapes,
+                pauseBtnRect.x + pauseBtnRect.w * 0.5f,
+                pauseBtnRect.y + pauseBtnRect.h * 0.5f,
+                GameUiPalette.TEXT_PRIMARY,
+                scale = 1.0f,
+            )
         }
         shapes.end()
 
@@ -181,16 +188,6 @@ class TapperHudAndModals(
             "STAGE ${snap.stageNumber}",
             HudBarLayout.STAGE_X, hudY + 28f, UiTypography.HUD_META, GameUiPalette.ACCENT_PRIMARY,
         )
-        if (snap.phase == GamePhase.PLAYING || snap.phase == GamePhase.BONUS_ROUND) {
-            GameUiPrimitives.drawCenteredText(
-                batch, font, layout,
-                "PAUSE",
-                pauseBtnRect.x + pauseBtnRect.w * 0.5f,
-                pauseBtnRect.y + pauseBtnRect.h * 0.5f,
-                UiTypography.HUD_PAUSE,
-                GameUiPalette.TEXT_PRIMARY,
-            )
-        }
         batch.end()
 
         // 2. Modal Sheets or Game Phase Overlays
@@ -253,7 +250,7 @@ class TapperHudAndModals(
                         onUiClick()
                         activeSheet = ActiveSheet.ABOUT
                     }
-                    l.doneBtn.contains(wx, wy) || !l.card.contains(wx, wy) -> {
+                    l.doneBtn.contains(wx, wy) || l.closeBtn.contains(wx, wy) || !l.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.NONE
                     }
@@ -271,7 +268,7 @@ class TapperHudAndModals(
                         onUiClick()
                         onRateApp()
                     }
-                    l.backBtn.contains(wx, wy) || !l.card.contains(wx, wy) -> {
+                    l.backBtn.contains(wx, wy) || l.closeBtn.contains(wx, wy) || !l.card.contains(wx, wy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
@@ -354,6 +351,19 @@ class TapperHudAndModals(
         }
     }
 
+    private fun measureButtonWithIconStartX(
+        rect: UiRect,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        label: String,
+        scale: Float,
+    ): Float {
+        font.data.setScale(scale)
+        layout.setText(font, label)
+        val totalW = UiTypography.BUTTON_ICON_W + UiTypography.BUTTON_ICON_GAP + layout.width
+        return rect.centerX - totalW * 0.5f
+    }
+
     private fun renderReadyModal(
         shapes: ShapeRenderer,
         batch: SpriteBatch,
@@ -363,11 +373,21 @@ class TapperHudAndModals(
     ) {
         val l = ReadyModalLayout
         val cx = l.card.centerX
+        val settingsLabel = "SETTINGS & ABOUT"
+        val settingsStartX = measureButtonWithIconStartX(l.secondaryBtn, font, layout, settingsLabel, UiTypography.SECONDARY_CTA)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, l.card, GameUiPalette.ACCENT_WARN)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, l.primaryBtn, GameUiPalette.ACCENT_WARN, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, l.secondaryBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        TapperUiIcons.drawSettingsGearIcon(
+            shapes,
+            settingsStartX + UiTypography.BUTTON_ICON_W * 0.5f,
+            l.secondaryBtn.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.92f,
+        )
         shapes.end()
 
         batch.begin()
@@ -382,7 +402,11 @@ class TapperHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "HIGH SCORE: ${snap.highScore}", cx, l.highScoreY, UiTypography.HIGH_SCORE_META, GameUiPalette.TEXT_PRIMARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "START SHIFT", l.primaryBtn.centerX, l.primaryBtn.centerY, UiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS & ABOUT", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, settingsLabel,
+            settingsStartX + UiTypography.BUTTON_ICON_W + UiTypography.BUTTON_ICON_GAP,
+            l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY,
+        )
         batch.end()
     }
 
@@ -395,20 +419,45 @@ class TapperHudAndModals(
     ) {
         val l = PausedModalLayout
         val cx = l.card.centerX
+        val settingsStartX = measureButtonWithIconStartX(l.secondaryBtn, font, layout, "SETTINGS", UiTypography.SECONDARY_CTA)
+        val restartStartX = measureButtonWithIconStartX(l.tertiaryBtn, font, layout, "RESTART", UiTypography.SECONDARY_CTA)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, l.card, GameUiPalette.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, l.primaryBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, l.secondaryBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, l.tertiaryBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        TapperUiIcons.drawSettingsGearIcon(
+            shapes,
+            settingsStartX + UiTypography.BUTTON_ICON_W * 0.5f,
+            l.secondaryBtn.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.92f,
+        )
+        TapperUiIcons.drawRestartIcon(
+            shapes,
+            restartStartX + UiTypography.BUTTON_ICON_W * 0.5f,
+            l.tertiaryBtn.centerY,
+            GameUiPalette.ACCENT_WARN,
+            scale = 0.96f,
+        )
         shapes.end()
 
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SHIFT PAUSED", cx, l.titleY, UiTypography.PAUSED_TITLE, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${snap.score}   |   STAGE ${snap.stageNumber}", cx, l.subtitleY, UiTypography.MODAL_BODY, GameUiPalette.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", l.primaryBtn.centerX, l.primaryBtn.centerY, UiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART", l.tertiaryBtn.centerX, l.tertiaryBtn.centerY, UiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "SETTINGS",
+            settingsStartX + UiTypography.BUTTON_ICON_W + UiTypography.BUTTON_ICON_GAP,
+            l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "RESTART",
+            restartStartX + UiTypography.BUTTON_ICON_W + UiTypography.BUTTON_ICON_GAP,
+            l.tertiaryBtn.centerY, UiTypography.SECONDARY_CTA, GameUiPalette.ACCENT_WARN,
+        )
         batch.end()
     }
 
@@ -438,11 +487,20 @@ class TapperHudAndModals(
     ) {
         val l = GameOverModalLayout
         val cx = l.card.centerX
+        val menuStartX = measureButtonWithIconStartX(l.secondaryBtn, font, layout, "MAIN MENU", UiTypography.SECONDARY_CTA)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, l.card, GameUiPalette.ACCENT_DANGER)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, l.primaryBtn, GameUiPalette.ACCENT_WARN, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, l.secondaryBtn, GameUiPalette.SURFACE_ELEVATED, 12f)
+        TapperUiIcons.drawHomeIcon(
+            shapes,
+            menuStartX + UiTypography.BUTTON_ICON_W * 0.5f,
+            l.secondaryBtn.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.92f,
+        )
         shapes.end()
 
         batch.begin()
@@ -456,7 +514,11 @@ class TapperHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "BEST: ${snap.highScore}", cx, l.bestScoreY, UiTypography.MODAL_BODY, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", l.primaryBtn.centerX, l.primaryBtn.centerY, UiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "MAIN MENU",
+            menuStartX + UiTypography.BUTTON_ICON_W + UiTypography.BUTTON_ICON_GAP,
+            l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA, GameUiPalette.TEXT_PRIMARY,
+        )
         batch.end()
     }
 
@@ -468,9 +530,13 @@ class TapperHudAndModals(
     ) {
         val l = SettingsModalLayout
         val cx = l.card.centerX
+        val aboutStartX = measureButtonWithIconStartX(l.aboutBtn, font, layout, "ABOUT GAME", UiTypography.SETTINGS_ACTION)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, l.card, GameUiPalette.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, l.closeBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        TapperUiIcons.drawCloseIcon(shapes, l.closeBtn.centerX, l.closeBtn.centerY, GameUiPalette.TEXT_PRIMARY, scale = 1.0f)
+
         GameUiPrimitives.drawButtonFilled(shapes, l.soundRow, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, l.musicRow, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, l.hapticsRow, GameUiPalette.SURFACE_ELEVATED, 10f)
@@ -479,6 +545,47 @@ class TapperHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, l.resetBestBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, l.aboutBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, l.doneBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
+
+        val iconX = l.soundRow.x + SettingsModalLayout.ROW_ICON_OFFSET
+        TapperUiIcons.drawSpeakerIcon(
+            shapes, iconX, l.soundRow.centerY,
+            if (settings.soundEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            muted = !settings.soundEnabled,
+            scale = 1.05f,
+        )
+        TapperUiIcons.drawMusicNoteIcon(
+            shapes, iconX, l.musicRow.centerY,
+            if (settings.musicEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            muted = !settings.musicEnabled,
+            scale = 1.05f,
+        )
+        TapperUiIcons.drawHapticsIcon(
+            shapes, iconX, l.hapticsRow.centerY,
+            if (settings.hapticsEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            muted = !settings.hapticsEnabled,
+            scale = 1.05f,
+        )
+        TapperUiIcons.drawGamepadIcon(
+            shapes, iconX, l.controlsRow.centerY,
+            GameUiPalette.ACCENT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 1.05f,
+        )
+        TapperUiIcons.drawMotionIcon(
+            shapes, iconX, l.reducedMotionRow.centerY,
+            if (settings.reducedMotion) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            reduced = settings.reducedMotion,
+            scale = 1.05f,
+        )
+        TapperUiIcons.drawInfoIcon(
+            shapes,
+            aboutStartX + UiTypography.BUTTON_ICON_W * 0.5f,
+            l.aboutBtn.centerY,
+            GameUiPalette.ACCENT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.94f,
+        )
         shapes.end()
 
         batch.begin()
@@ -491,7 +598,11 @@ class TapperHudAndModals(
         drawToggleRowText(batch, font, layout, l.reducedMotionRow, "REDUCED MOTION", if (settings.reducedMotion) "ON" else "OFF", settings.reducedMotion)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET HIGH SCORE", l.resetBestBtn.centerX, l.resetBestBtn.centerY, UiTypography.SETTINGS_ACTION, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "ABOUT GAME", l.aboutBtn.centerX, l.aboutBtn.centerY, UiTypography.SETTINGS_ACTION, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "ABOUT GAME",
+            aboutStartX + UiTypography.BUTTON_ICON_W + UiTypography.BUTTON_ICON_GAP,
+            l.aboutBtn.centerY, UiTypography.SETTINGS_ACTION, GameUiPalette.ACCENT_PRIMARY,
+        )
         GameUiPrimitives.drawCenteredText(batch, font, layout, "DONE", l.doneBtn.centerX, l.doneBtn.centerY, UiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
         batch.end()
     }
@@ -506,10 +617,9 @@ class TapperHudAndModals(
         active: Boolean,
     ) {
         val cy = rect.centerY
-        val inset = SettingsModalLayout.ROW_TEXT_INSET
-        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + inset, cy, UiTypography.SETTINGS_ROW, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, font, layout, label, rect.x + SettingsModalLayout.ROW_TEXT_INSET, cy, UiTypography.SETTINGS_ROW, GameUiPalette.TEXT_PRIMARY)
         val valColor = if (active) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY
-        GameUiPrimitives.drawRightText(batch, font, layout, value, rect.right - inset, cy, UiTypography.SETTINGS_ROW, valColor)
+        GameUiPrimitives.drawRightText(batch, font, layout, value, rect.right - SettingsModalLayout.ROW_VALUE_INSET, cy, UiTypography.SETTINGS_ROW, valColor)
     }
 
     private fun renderAboutModal(
@@ -521,12 +631,57 @@ class TapperHudAndModals(
         val l = AboutModalLayout
         val cx = l.card.centerX
 
+        val rateLabel = if (buildInfo.storeLabel.equals("Google Play", ignoreCase = true)) {
+            "RATE ON PLAY"
+        } else {
+            "RATE ON ${buildInfo.storeLabel.uppercase()}"
+        }
+        val baseRateScale = UiTypography.ABOUT_ACTION
+        font.data.setScale(baseRateScale)
+        layout.setText(font, rateLabel)
+        val iconAndGap = UiTypography.BUTTON_ICON_W + UiTypography.BUTTON_ICON_GAP
+        val maxRateTextW = l.rateBtn.w - AboutModalLayout.BUTTON_TEXT_INSET * 2f - iconAndGap
+        val rateScale = if (layout.width > maxRateTextW && layout.width > 0f) {
+            baseRateScale * (maxRateTextW / layout.width)
+        } else {
+            baseRateScale
+        }
+        val privacyStartX = measureButtonWithIconStartX(l.privacyBtn, font, layout, "PRIVACY POLICY", UiTypography.ABOUT_ACTION)
+        val rateStartX = measureButtonWithIconStartX(l.rateBtn, font, layout, rateLabel, rateScale)
+        val backStartX = measureButtonWithIconStartX(l.backBtn, font, layout, "BACK", UiTypography.PRIMARY_CTA)
+
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, fullW, fullH, l.card, GameUiPalette.ACCENT_WARN)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, l.closeBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
+        TapperUiIcons.drawCloseIcon(shapes, l.closeBtn.centerX, l.closeBtn.centerY, GameUiPalette.TEXT_PRIMARY, scale = 1.0f)
+
         GameUiPrimitives.drawRoundedRectFilled(shapes, l.trustPill.x, l.trustPill.y, l.trustPill.w, l.trustPill.h, 17f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, l.privacyBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, l.rateBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, l.backBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
+
+        TapperUiIcons.drawShieldIcon(
+            shapes,
+            privacyStartX + UiTypography.BUTTON_ICON_W * 0.5f,
+            l.privacyBtn.centerY,
+            GameUiPalette.TEXT_PRIMARY,
+            GameUiPalette.SURFACE_ELEVATED,
+            scale = 0.94f,
+        )
+        TapperUiIcons.drawStarIcon(
+            shapes,
+            rateStartX + UiTypography.BUTTON_ICON_W * 0.5f,
+            l.rateBtn.centerY,
+            GameUiPalette.ACCENT_WARN,
+            scale = 0.94f,
+        )
+        TapperUiIcons.drawBackArrowIcon(
+            shapes,
+            backStartX + UiTypography.BUTTON_ICON_W * 0.5f,
+            l.backBtn.centerY,
+            GameUiPalette.BG_CANVAS,
+            scale = 0.96f,
+        )
         shapes.end()
 
         batch.begin()
@@ -554,23 +709,21 @@ class TapperHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, l.trustPill.centerX, l.trustPill.centerY, trustScale, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRO 80S SODA COUNTER ARCADE ACTION", cx, l.footerY, UiTypography.ABOUT_FOOTER, GameUiPalette.TEXT_PRIMARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", l.privacyBtn.centerX, l.privacyBtn.centerY, UiTypography.ABOUT_ACTION, GameUiPalette.TEXT_PRIMARY)
-        val rateLabel = if (buildInfo.storeLabel.equals("Google Play", ignoreCase = true)) {
-            "RATE ON PLAY"
-        } else {
-            "RATE ON ${buildInfo.storeLabel.uppercase()}"
-        }
-        val baseRateScale = UiTypography.ABOUT_ACTION
-        font.data.setScale(baseRateScale)
-        layout.setText(font, rateLabel)
-        val maxRateW = l.rateBtn.w - AboutModalLayout.BUTTON_TEXT_INSET * 2f
-        val rateScale = if (layout.width > maxRateW && layout.width > 0f) {
-            baseRateScale * (maxRateW / layout.width)
-        } else {
-            baseRateScale
-        }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, rateLabel, l.rateBtn.centerX, l.rateBtn.centerY, rateScale, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", l.backBtn.centerX, l.backBtn.centerY, UiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "PRIVACY POLICY",
+            privacyStartX + iconAndGap,
+            l.privacyBtn.centerY, UiTypography.ABOUT_ACTION, GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, rateLabel,
+            rateStartX + iconAndGap,
+            l.rateBtn.centerY, rateScale, GameUiPalette.ACCENT_WARN,
+        )
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "BACK",
+            backStartX + iconAndGap,
+            l.backBtn.centerY, UiTypography.PRIMARY_CTA, GameUiPalette.BG_CANVAS,
+        )
         batch.end()
     }
 

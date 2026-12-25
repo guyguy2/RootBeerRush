@@ -76,6 +76,13 @@ class UiTypographyAndLayoutTest {
         return UiRect(rightX - w, centerY - capH * 0.5f - descH, w, capH + descH)
     }
 
+    private fun centeredIconAndTextBox(text: String, centerX: Float, centerY: Float, scale: Float): UiRect {
+        val w = UiTypography.BUTTON_ICON_W + UiTypography.BUTTON_ICON_GAP + textWidth(text, scale)
+        val capH = capHeight(scale)
+        val descH = descentHeight(scale)
+        return UiRect(centerX - w * 0.5f, centerY - capH * 0.5f - descH, w, capH + descH)
+    }
+
     private fun overlaps(a: UiRect, b: UiRect): Boolean =
         a.x < b.right && a.right > b.x && a.y < b.top && a.top > b.y
 
@@ -202,7 +209,7 @@ class UiTypographyAndLayoutTest {
         )
         for ((row, label, value) in rows) {
             val labelBox = leftBox(label, row.x + SettingsModalLayout.ROW_TEXT_INSET, row.centerY, UiTypography.SETTINGS_ROW)
-            val valBox = rightBox(value, row.right - SettingsModalLayout.ROW_TEXT_INSET, row.centerY, UiTypography.SETTINGS_ROW)
+            val valBox = rightBox(value, row.right - SettingsModalLayout.ROW_VALUE_INSET, row.centerY, UiTypography.SETTINGS_ROW)
             assertTrue("'$label' must fit inside row $row", inside(labelBox, row, padX = 12f, padY = 6f))
             assertTrue("'$value' must fit inside row $row", inside(valBox, row, padX = 12f, padY = 6f))
             assertTrue(
@@ -213,18 +220,19 @@ class UiTypographyAndLayoutTest {
 
         val title = centeredBox("SETTINGS", l.card.centerX, l.titleY, UiTypography.SETTINGS_TITLE)
         val resetLabel = centeredBox("RESET HIGH SCORE", l.resetBestBtn.centerX, l.resetBestBtn.centerY, UiTypography.SETTINGS_ACTION)
-        val aboutLabel = centeredBox("ABOUT GAME", l.aboutBtn.centerX, l.aboutBtn.centerY, UiTypography.SETTINGS_ACTION)
+        val aboutLabel = centeredIconAndTextBox("ABOUT GAME", l.aboutBtn.centerX, l.aboutBtn.centerY, UiTypography.SETTINGS_ACTION)
         val doneLabel = centeredBox("DONE", l.doneBtn.centerX, l.doneBtn.centerY, UiTypography.PRIMARY_CTA)
 
         assertTrue("Settings title fits card", inside(title, l.card, padX = 16f, padY = 12f))
         assertTrue("RESET HIGH SCORE fits button", inside(resetLabel, l.resetBestBtn, padX = 10f, padY = 6f))
-        assertTrue("ABOUT GAME fits button", inside(aboutLabel, l.aboutBtn, padX = 10f, padY = 6f))
+        assertTrue("ABOUT GAME + icon fits button", inside(aboutLabel, l.aboutBtn, padX = 10f, padY = 6f))
         assertTrue("DONE fits button", inside(doneLabel, l.doneBtn, padX = 12f, padY = 6f))
 
         assertNoOverlaps(
             "Settings elements",
             listOf(
                 "title" to title,
+                "close" to l.closeBtn,
                 "sound" to l.soundRow,
                 "music" to l.musicRow,
                 "haptics" to l.hapticsRow,
@@ -253,24 +261,25 @@ class UiTypographyAndLayoutTest {
         val version = centeredBox("v10.10.10 (1000)  -  HAPPY PUPPY APPS", cx, l.versionY, UiTypography.ABOUT_VERSION)
         val trust = centeredBox("OFFLINE - AD-FREE - NO DATA COLLECTED", l.trustPill.centerX, l.trustPill.centerY, UiTypography.ABOUT_TRUST)
         val footer = centeredBox("RETRO 80S SODA COUNTER ARCADE ACTION", cx, l.footerY, UiTypography.ABOUT_FOOTER)
-        val privacyLabel = centeredBox("PRIVACY POLICY", l.privacyBtn.centerX, l.privacyBtn.centerY, UiTypography.ABOUT_ACTION)
-        val ratePlayLabel = centeredBox("RATE ON PLAY", l.rateBtn.centerX, l.rateBtn.centerY, UiTypography.ABOUT_ACTION)
-        val rateAppStoreLabel = centeredBox("RATE ON APP STORE", l.rateBtn.centerX, l.rateBtn.centerY, UiTypography.ABOUT_ACTION)
-        val backLabel = centeredBox("BACK", l.backBtn.centerX, l.backBtn.centerY, UiTypography.PRIMARY_CTA)
+        val privacyLabel = centeredIconAndTextBox("PRIVACY POLICY", l.privacyBtn.centerX, l.privacyBtn.centerY, UiTypography.ABOUT_ACTION)
+        val ratePlayLabel = centeredIconAndTextBox("RATE ON PLAY", l.rateBtn.centerX, l.rateBtn.centerY, UiTypography.ABOUT_ACTION)
+        val rateAppStoreLabel = centeredIconAndTextBox("RATE ON APP STORE", l.rateBtn.centerX, l.rateBtn.centerY, UiTypography.ABOUT_ACTION)
+        val backLabel = centeredIconAndTextBox("BACK", l.backBtn.centerX, l.backBtn.centerY, UiTypography.PRIMARY_CTA)
 
         for ((name, box) in listOf("logo" to logo, "title" to title, "version" to version, "trustPill" to l.trustPill, "footer" to footer)) {
             assertTrue("About $name $box fits card ${l.card}", inside(box, l.card, padX = 16f, padY = 12f))
         }
         assertTrue("Trust label fits pill without auto-shrink", inside(trust, l.trustPill, padX = AboutModalLayout.TRUST_TEXT_INSET, padY = 4f))
-        assertTrue("PRIVACY POLICY fits button", inside(privacyLabel, l.privacyBtn, padX = AboutModalLayout.BUTTON_TEXT_INSET, padY = 6f))
-        assertTrue("RATE ON PLAY fits button", inside(ratePlayLabel, l.rateBtn, padX = AboutModalLayout.BUTTON_TEXT_INSET, padY = 6f))
-        assertTrue("RATE ON APP STORE fits button without auto-shrink", inside(rateAppStoreLabel, l.rateBtn, padX = AboutModalLayout.BUTTON_TEXT_INSET, padY = 6f))
-        assertTrue("BACK fits button", inside(backLabel, l.backBtn, padX = 12f, padY = 6f))
+        assertTrue("PRIVACY POLICY + icon fits button", inside(privacyLabel, l.privacyBtn, padX = AboutModalLayout.BUTTON_TEXT_INSET, padY = 6f))
+        assertTrue("RATE ON PLAY + icon fits button", inside(ratePlayLabel, l.rateBtn, padX = AboutModalLayout.BUTTON_TEXT_INSET, padY = 6f))
+        assertTrue("RATE ON APP STORE + icon fits button without auto-shrink", inside(rateAppStoreLabel, l.rateBtn, padX = AboutModalLayout.BUTTON_TEXT_INSET, padY = 6f))
+        assertTrue("BACK + icon fits button", inside(backLabel, l.backBtn, padX = 12f, padY = 6f))
 
         assertNoOverlaps(
             "About elements",
             listOf(
                 "logo" to logo,
+                "close" to l.closeBtn,
                 "title" to title,
                 "version" to version,
                 "trustPill" to l.trustPill,
@@ -297,7 +306,7 @@ class UiTypographyAndLayoutTest {
             val padHint = centeredBox("CLASSIC PAD: MOVE WITH D-PAD  |  HOLD POUR TO SLIDE", cx, l.hintY, UiTypography.READY_HINT)
             val hiScore = centeredBox("HIGH SCORE: 999999", cx, l.highScoreY, UiTypography.HIGH_SCORE_META)
             val primary = centeredBox("START SHIFT", l.primaryBtn.centerX, l.primaryBtn.centerY, UiTypography.PRIMARY_CTA)
-            val secondary = centeredBox("SETTINGS & ABOUT", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA)
+            val secondary = centeredIconAndTextBox("SETTINGS & ABOUT", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA)
 
             for ((name, box) in listOf("title" to title, "tagline" to tagline, "directHint" to directHint, "padHint" to padHint, "hiScore" to hiScore)) {
                 assertTrue("Ready $name fits card", inside(box, l.card, padX = 16f, padY = 12f))
@@ -319,8 +328,8 @@ class UiTypographyAndLayoutTest {
             val title = centeredBox("SHIFT PAUSED", cx, l.titleY, UiTypography.PAUSED_TITLE)
             val sub = centeredBox("SCORE 999999   |   STAGE 99", cx, l.subtitleY, UiTypography.MODAL_BODY)
             val resume = centeredBox("RESUME", l.primaryBtn.centerX, l.primaryBtn.centerY, UiTypography.PRIMARY_CTA)
-            val settings = centeredBox("SETTINGS", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA)
-            val restart = centeredBox("RESTART", l.tertiaryBtn.centerX, l.tertiaryBtn.centerY, UiTypography.SECONDARY_CTA)
+            val settings = centeredIconAndTextBox("SETTINGS", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA)
+            val restart = centeredIconAndTextBox("RESTART", l.tertiaryBtn.centerX, l.tertiaryBtn.centerY, UiTypography.SECONDARY_CTA)
 
             assertTrue("Paused title fits card", inside(title, l.card, padX = 16f, padY = 12f))
             assertTrue("Paused subtitle fits card", inside(sub, l.card, padX = 16f, padY = 12f))
@@ -356,7 +365,7 @@ class UiTypographyAndLayoutTest {
             val finalScore = centeredBox("FINAL SCORE: 999999", cx, l.finalScoreY, UiTypography.SCORE_HIGHLIGHT)
             val bestScore = centeredBox("BEST: 999999", cx, l.bestScoreY, UiTypography.MODAL_BODY)
             val playAgain = centeredBox("PLAY AGAIN", l.primaryBtn.centerX, l.primaryBtn.centerY, UiTypography.PRIMARY_CTA)
-            val mainMenu = centeredBox("MAIN MENU", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA)
+            val mainMenu = centeredIconAndTextBox("MAIN MENU", l.secondaryBtn.centerX, l.secondaryBtn.centerY, UiTypography.SECONDARY_CTA)
 
             assertTrue("PLAY AGAIN fits button", inside(playAgain, l.primaryBtn, padX = 12f, padY = 6f))
             assertTrue("MAIN MENU fits button", inside(mainMenu, l.secondaryBtn, padX = 12f, padY = 6f))
@@ -409,8 +418,6 @@ class UiTypographyAndLayoutTest {
         val stageBox = leftBox("STAGE 99", HudBarLayout.STAGE_X, hudCenterY, UiTypography.HUD_META)
         val livesW = (TapperSimulation.MAX_LIVES - 1) * HudBarLayout.LIFE_STEP_X + 13f
         val livesBox = UiRect(HudBarLayout.LIVES_START_X - 1f, hudY + 17f, livesW, 18f)
-        val pauseLabel = centeredBox("PAUSE", pauseBtn.centerX, pauseBtn.centerY, UiTypography.HUD_PAUSE)
-        assertTrue("PAUSE label fits pause button", inside(pauseLabel, pauseBtn, padX = 8f, padY = 6f))
         assertNoOverlaps(
             "HUD bar",
             listOf("score" to scoreBox, "best" to bestBox, "stage" to stageBox, "lives" to livesBox, "pause" to pauseBtn),

@@ -39,6 +39,10 @@ object UiTypography {
     /** Descender depth below cap baseline (`-BitmapFontData.descent`) in atlas pixels. */
     const val ARCADE_FONT_DESCENT: Float = 8f
 
+    // Leading icon layout constants for Tier 2 (icon + label) buttons
+    const val BUTTON_ICON_W: Float = 20f
+    const val BUTTON_ICON_GAP: Float = 9f
+
     // Top HUD bar
     const val HUD_SCORE: Float = 0.52f
     const val HUD_META: Float = 0.48f
@@ -86,7 +90,7 @@ object UiTypography {
 }
 
 object HudBarLayout {
-    const val PAUSE_BTN_W: Float = 96f
+    const val PAUSE_BTN_W: Float = 54f
     const val PAUSE_BTN_H: Float = 48f
     const val BEST_OFFSET_X: Float = 188f
     const val STAGE_X: Float = 390f
@@ -95,6 +99,15 @@ object HudBarLayout {
 
     fun pauseButton(safeRight: Float, hudY: Float): UiRect =
         UiRect(safeRight - PAUSE_BTN_W, hudY + 4f, PAUSE_BTN_W, PAUSE_BTN_H)
+}
+
+object ClassicPadLayout {
+    val padUp: UiRect = UiRect(82f, 152f, 52f, 52f)
+    val padDown: UiRect = UiRect(82f, 24f, 52f, 52f)
+    val padLeft: UiRect = UiRect(20f, 88f, 52f, 52f)
+    val padRight: UiRect = UiRect(144f, 88f, 52f, 52f)
+
+    val directionalRects: List<UiRect> = listOf(padUp, padDown, padLeft, padRight)
 }
 
 object ReadyModalLayout {
@@ -154,11 +167,13 @@ object GameOverModalLayout {
 }
 
 object SettingsModalLayout {
-    const val ROW_TEXT_INSET: Float = 18f
+    const val ROW_ICON_OFFSET: Float = 28f
+    const val ROW_TEXT_INSET: Float = 52f
+    const val ROW_VALUE_INSET: Float = 18f
     private const val CX: Float = UiTypography.WORLD_W * 0.5f
     private const val CY: Float = UiTypography.WORLD_H * 0.5f
     private const val CARD_W: Float = 600f
-    private const val CARD_H: Float = 484f
+    private const val CARD_H: Float = 500f
     private const val ROW_W: Float = 552f
     private const val ROW_H: Float = 48f
     private const val ACTION_GAP: Float = 16f
@@ -167,17 +182,19 @@ object SettingsModalLayout {
     val card: UiRect = UiRect(CX - CARD_W * 0.5f, CY - CARD_H * 0.5f, CARD_W, CARD_H)
     private val rowX: Float = CX - ROW_W * 0.5f
 
-    val titleY: Float = card.y + 452f
-    val soundRow: UiRect = UiRect(rowX, card.y + 382f, ROW_W, ROW_H)
-    val musicRow: UiRect = UiRect(rowX, card.y + 326f, ROW_W, ROW_H)
-    val hapticsRow: UiRect = UiRect(rowX, card.y + 270f, ROW_W, ROW_H)
-    val controlsRow: UiRect = UiRect(rowX, card.y + 214f, ROW_W, ROW_H)
-    val reducedMotionRow: UiRect = UiRect(rowX, card.y + 158f, ROW_W, ROW_H)
-    val resetBestBtn: UiRect = UiRect(rowX, card.y + 98f, ACTION_W, ROW_H)
-    val aboutBtn: UiRect = UiRect(rowX + ACTION_W + ACTION_GAP, card.y + 98f, ACTION_W, ROW_H)
-    val doneBtn: UiRect = UiRect(CX - 130f, card.y + 24f, 260f, 52f)
+    val closeBtn: UiRect = UiRect(card.right - 60f, card.top - 60f, 48f, 48f)
+    val titleY: Float = closeBtn.centerY
+    val soundRow: UiRect = UiRect(rowX, card.y + 384f, ROW_W, ROW_H)
+    val musicRow: UiRect = UiRect(rowX, card.y + 328f, ROW_W, ROW_H)
+    val hapticsRow: UiRect = UiRect(rowX, card.y + 272f, ROW_W, ROW_H)
+    val controlsRow: UiRect = UiRect(rowX, card.y + 216f, ROW_W, ROW_H)
+    val reducedMotionRow: UiRect = UiRect(rowX, card.y + 160f, ROW_W, ROW_H)
+    val resetBestBtn: UiRect = UiRect(rowX, card.y + 100f, ACTION_W, ROW_H)
+    val aboutBtn: UiRect = UiRect(rowX + ACTION_W + ACTION_GAP, card.y + 100f, ACTION_W, ROW_H)
+    val doneBtn: UiRect = UiRect(CX - 130f, card.y + 28f, 260f, 52f)
 
     val interactiveRects: List<UiRect> = listOf(
+        closeBtn,
         soundRow,
         musicRow,
         hapticsRow,
@@ -195,23 +212,24 @@ object AboutModalLayout {
     const val BUTTON_TEXT_INSET: Float = 12f
     private const val CX: Float = UiTypography.WORLD_W * 0.5f
     private const val CY: Float = UiTypography.WORLD_H * 0.5f
-    private const val CARD_W: Float = 560f
-    private const val CARD_H: Float = 408f
-    private const val ACTION_W: Float = 232f
+    private const val CARD_W: Float = 592f
+    private const val CARD_H: Float = 432f
+    private const val ACTION_W: Float = 256f
     private const val ACTION_H: Float = 50f
     private const val ACTION_GAP: Float = 16f
 
     val card: UiRect = UiRect(CX - CARD_W * 0.5f, CY - CARD_H * 0.5f, CARD_W, CARD_H)
-    val logoBottomY: Float = card.y + 320f
-    val titleY: Float = card.y + 292f
-    val versionY: Float = card.y + 256f
-    val trustPill: UiRect = UiRect(CX - 220f, card.y + 200f, 440f, 34f)
-    val footerY: Float = card.y + 174f
-    val privacyBtn: UiRect = UiRect(CX - ACTION_W - ACTION_GAP * 0.5f, card.y + 96f, ACTION_W, ACTION_H)
-    val rateBtn: UiRect = UiRect(CX + ACTION_GAP * 0.5f, card.y + 96f, ACTION_W, ACTION_H)
-    val backBtn: UiRect = UiRect(CX - 130f, card.y + 24f, 260f, 52f)
+    val closeBtn: UiRect = UiRect(card.right - 60f, card.top - 60f, 48f, 48f)
+    val logoBottomY: Float = card.y + 344f
+    val titleY: Float = card.y + 312f
+    val versionY: Float = card.y + 274f
+    val trustPill: UiRect = UiRect(CX - 220f, card.y + 218f, 440f, 34f)
+    val footerY: Float = card.y + 190f
+    val privacyBtn: UiRect = UiRect(CX - ACTION_W - ACTION_GAP * 0.5f, card.y + 108f, ACTION_W, ACTION_H)
+    val rateBtn: UiRect = UiRect(CX + ACTION_GAP * 0.5f, card.y + 108f, ACTION_W, ACTION_H)
+    val backBtn: UiRect = UiRect(CX - 130f, card.y + 28f, 260f, 52f)
 
-    val interactiveRects: List<UiRect> = listOf(privacyBtn, rateBtn, backBtn)
+    val interactiveRects: List<UiRect> = listOf(closeBtn, privacyBtn, rateBtn, backBtn)
 }
 
 object ConfirmResetModalLayout {
