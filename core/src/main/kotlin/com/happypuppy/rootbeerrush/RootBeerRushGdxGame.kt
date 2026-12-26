@@ -356,7 +356,7 @@ class RootBeerRushGdxGame(
                 reducedMotion = effectiveReducedMotion,
             )
 
-            inputController.renderClassicPadOverlay(shapes, batch, font, layout)
+            inputController.renderClassicPadOverlay(shapes)
 
             // Reset camera shake before HUD/modals so UI never wobbles
             camera.position.set(PerspectiveMapper.WORLD_W * 0.5f, PerspectiveMapper.WORLD_H * 0.5f, 0f)

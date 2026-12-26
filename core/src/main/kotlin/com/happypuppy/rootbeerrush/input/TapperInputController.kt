@@ -3,9 +3,6 @@ package com.happypuppy.rootbeerrush.input
 import com.badlogic.gdx.Input
 import com.badlogic.gdx.InputAdapter
 import com.badlogic.gdx.graphics.Color
-import com.badlogic.gdx.graphics.g2d.BitmapFont
-import com.badlogic.gdx.graphics.g2d.GlyphLayout
-import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.utils.viewport.Viewport
@@ -56,6 +53,8 @@ class TapperInputController(
     private val pourActiveColor = Color(0.96f, 0.62f, 0.04f, 0.88f)
     private val pourIdleColor = Color(0.96f, 0.62f, 0.04f, 0.62f)
     private val pourCoreColor = Color(0.71f, 0.33f, 0.04f, 0.90f)
+    private val pourCoreActiveColor = Color(0.84f, 0.42f, 0.05f, 0.96f)
+    private val pourLiquidColor = Color(0.32f, 0.14f, 0.03f, 1.0f)
 
     private var leftKeyHeld = false
     private var rightKeyHeld = false
@@ -80,12 +79,7 @@ class TapperInputController(
         )
     }
 
-    fun renderClassicPadOverlay(
-        shapes: ShapeRenderer,
-        batch: SpriteBatch,
-        font: BitmapFont,
-        layout: GlyphLayout,
-    ) {
+    fun renderClassicPadOverlay(shapes: ShapeRenderer) {
         if (controlMode != ControlMode.CLASSIC_PAD || sim.phase != GamePhase.PLAYING || ui.hasModalOpen) {
             return
         }
@@ -96,6 +90,7 @@ class TapperInputController(
         val pourBtnCenterX = padGeometry.pourCenterX
         val pourBtnCenterY = padGeometry.pourCenterY
         val pourBtnRadius = padGeometry.pourRadius
+        val isPourPressed = pourPointer != -1
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -121,19 +116,24 @@ class TapperInputController(
         TapperUiIcons.drawDirectionArrowIcon(shapes, padLeft.centerX, padLeft.centerY, -1f, 0f, GameUiPalette.TEXT_PRIMARY)
         TapperUiIcons.drawDirectionArrowIcon(shapes, padRight.centerX, padRight.centerY, 1f, 0f, GameUiPalette.TEXT_PRIMARY)
 
-        // Right POUR circular button
-        shapes.color = if (pourPointer != -1) pourActiveColor else pourIdleColor
+        // Right pour circular button with foamy root-beer mug icon
+        shapes.color = if (isPourPressed) pourActiveColor else pourIdleColor
         shapes.circle(pourBtnCenterX, pourBtnCenterY, pourBtnRadius, 28)
         shapes.color = GameUiPalette.TEXT_PRIMARY
         shapes.circle(pourBtnCenterX, pourBtnCenterY, pourBtnRadius - 4f, 28)
-        shapes.color = pourCoreColor
+        shapes.color = if (isPourPressed) pourCoreActiveColor else pourCoreColor
         shapes.circle(pourBtnCenterX, pourBtnCenterY, pourBtnRadius - 7f, 28)
 
-        shapes.end()
+        TapperUiIcons.drawMugIcon(
+            shapes = shapes,
+            cx = pourBtnCenterX,
+            cy = if (isPourPressed) pourBtnCenterY - 1.5f else pourBtnCenterY,
+            color = GameUiPalette.TEXT_PRIMARY,
+            bgCutout = pourLiquidColor,
+            scale = if (isPourPressed) 2.08f else 1.95f,
+        )
 
-        batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "POUR", pourBtnCenterX, pourBtnCenterY, 0.52f)
-        batch.end()
+        shapes.end()
     }
 
     fun clearActivePointers() {

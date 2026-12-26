@@ -17,6 +17,7 @@ object TapperUiIcons {
     private const val ARC_SEGMENTS_RESTART = 20
     private const val ARC_SEGMENTS_WAVE_INNER = 8
     private const val ARC_SEGMENTS_WAVE_OUTER = 10
+    private const val ARC_SEGMENTS_MUG_HANDLE = 12
 
     private val GEAR_COS = FloatArray(8) { i -> cos(i * 45.0 * PI / 180.0).toFloat() }
     private val GEAR_SIN = FloatArray(8) { i -> sin(i * 45.0 * PI / 180.0).toFloat() }
@@ -48,6 +49,14 @@ object TapperUiIcons {
     private val STAR_OUTER_SIN = FloatArray(5) { i -> sin((90.0 + i * 72.0) * PI / 180.0).toFloat() }
     private val STAR_INNER_COS = FloatArray(5) { i -> cos((126.0 + i * 72.0) * PI / 180.0).toFloat() }
     private val STAR_INNER_SIN = FloatArray(5) { i -> sin((126.0 + i * 72.0) * PI / 180.0).toFloat() }
+
+    // Precomputed right-side C-handle semicircle unit vectors (90 deg down to -90 deg)
+    private val MUG_HANDLE_COS = FloatArray(ARC_SEGMENTS_MUG_HANDLE + 1) { i ->
+        cos((90.0 - 180.0 * i / ARC_SEGMENTS_MUG_HANDLE) * PI / 180.0).toFloat()
+    }
+    private val MUG_HANDLE_SIN = FloatArray(ARC_SEGMENTS_MUG_HANDLE + 1) { i ->
+        sin((90.0 - 180.0 * i / ARC_SEGMENTS_MUG_HANDLE) * PI / 180.0).toFloat()
+    }
 
     fun drawPauseIcon(
         shapes: ShapeRenderer,
@@ -421,6 +430,108 @@ object TapperUiIcons {
         shapes.color = color
         drawThickLine(shapes, cx - 3.2f * scale, cy - 0.4f * scale, cx - 0.6f * scale, cy - 3.0f * scale, 1.9f * scale)
         drawThickLine(shapes, cx - 1.0f * scale, cy - 2.8f * scale, cx + 3.6f * scale, cy + 2.4f * scale, 1.9f * scale)
+    }
+
+    fun drawMugIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        color: Color,
+        bgCutout: Color,
+        scale: Float = 1f,
+    ) {
+        val baseY = cy - 0.9f * scale
+        val bodyLeft = cx - 8.2f * scale
+        val bodyW = 12.6f * scale
+        val bodyBottom = baseY - 9.2f * scale
+        val bodyH = 14.2f * scale
+
+        // Curved C-handle on the right side (no cutout required)
+        shapes.color = color
+        drawPrecomputedArc(
+            shapes,
+            cx + 3.6f * scale,
+            baseY - 2.6f * scale,
+            3.3f * scale,
+            5.7f * scale,
+            MUG_HANDLE_COS,
+            MUG_HANDLE_SIN,
+        )
+
+        // Mug glass body and slightly proud bottom base
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            bodyLeft,
+            bodyBottom,
+            bodyW,
+            bodyH,
+            2.0f * scale,
+            color,
+        )
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            cx - 8.8f * scale,
+            baseY - 9.8f * scale,
+            13.8f * scale,
+            2.4f * scale,
+            1.1f * scale,
+            color,
+        )
+
+        // Dark root-beer liquid interior
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            bodyLeft + 1.8f * scale,
+            bodyBottom + 2.0f * scale,
+            bodyW - 3.6f * scale,
+            10.6f * scale,
+            1.2f * scale,
+            bgCutout,
+        )
+
+        // Two crisp vertical glass flute highlights inside the liquid
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            cx - 4.2f * scale,
+            baseY - 5.4f * scale,
+            1.3f * scale,
+            6.6f * scale,
+            0.65f * scale,
+            color,
+        )
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            cx - 0.9f * scale,
+            baseY - 5.4f * scale,
+            1.3f * scale,
+            6.6f * scale,
+            0.65f * scale,
+            color,
+        )
+
+        // Fluffy overflowing foam head + collar + upper-left foam drip
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            cx - 8.8f * scale,
+            baseY + 3.0f * scale,
+            13.8f * scale,
+            3.4f * scale,
+            1.6f * scale,
+            color,
+        )
+        shapes.color = color
+        shapes.circle(cx - 5.6f * scale, baseY + 6.4f * scale, 3.4f * scale, 14)
+        shapes.circle(cx - 1.9f * scale, baseY + 7.6f * scale, 4.0f * scale, 16)
+        shapes.circle(cx + 1.8f * scale, baseY + 6.4f * scale, 3.4f * scale, 14)
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            cx - 7.8f * scale,
+            baseY + 0.0f * scale,
+            2.6f * scale,
+            4.8f * scale,
+            1.3f * scale,
+            color,
+        )
     }
 
     fun drawStarIcon(

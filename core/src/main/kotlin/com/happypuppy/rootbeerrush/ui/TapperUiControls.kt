@@ -75,6 +75,13 @@ object TapperUiControls {
             tier = TapperControlTier.ICON_ONLY,
             bounds = ClassicPadLayout.padRight,
         ),
+        TapperIconControlSpec(
+            id = "gameplay_pour",
+            screen = TapperControlScreen.CLASSIC_PAD,
+            contentDescription = "Pour and slide root beer mug",
+            tier = TapperControlTier.ICON_ONLY,
+            bounds = ClassicPadLayout.defaultGeometry.pourHitBounds,
+        ),
 
         // Ready / Title modal
         TapperIconControlSpec(

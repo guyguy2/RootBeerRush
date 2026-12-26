@@ -76,5 +76,17 @@ class UiIconControlsTest {
         assertFalse("Classic pad must draw vector arrows instead of raw ^", inputSrc.contains("\"^\""))
         assertFalse("Classic pad must draw vector arrows instead of raw <", inputSrc.contains("\"<\""))
         assertFalse("Classic pad must draw vector arrows instead of raw >", inputSrc.contains("\">\""))
+        assertFalse("Classic pad must draw vector mug icon instead of POUR text", inputSrc.contains("\"POUR\""))
+        assertTrue("Classic pad must call TapperUiIcons.drawMugIcon", inputSrc.contains("TapperUiIcons.drawMugIcon"))
+    }
+
+    @Test
+    fun gameplayPourControlIsRegisteredAsTier1IconOnlyMatchingCircularButton() {
+        val controls = TapperUiControls.controlsForDefaultWorld()
+        val pour = controls.single { it.id == "gameplay_pour" }
+        assertEquals(TapperControlScreen.CLASSIC_PAD, pour.screen)
+        assertEquals(TapperControlTier.ICON_ONLY, pour.tier)
+        assertTrue("gameplay_pour contentDescription must mention pouring", pour.contentDescription.contains("Pour", ignoreCase = true))
+        assertEquals(ClassicPadLayout.defaultGeometry.pourHitBounds, pour.bounds)
     }
 }
