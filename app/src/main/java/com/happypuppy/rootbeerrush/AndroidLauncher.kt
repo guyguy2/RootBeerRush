@@ -19,6 +19,7 @@ import com.happypuppy.rootbeerrush.ui.AppBuildInfo
 class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var firstFrameRendered: Boolean = false
+    private var game: RootBeerRushGdxGame? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -33,21 +34,24 @@ class AndroidLauncher : AndroidApplication() {
             useCompass = false
             useImmersiveMode = true
         }
-        initialize(
-            RootBeerRushGdxGame(
-                buildInfo = readBuildInfo(),
-                onRateApp = { openPlayStore() },
-                onOpenPrivacyPolicy = { openExternalUrl(RootBeerRushGdxGame.PRIVACY_POLICY_URL) },
-                onFirstFrameRendered = { firstFrameRendered = true },
-            ),
-            config,
-        )
+        val gdxGame = RootBeerRushGdxGame(
+            buildInfo = readBuildInfo(),
+            onRateApp = { openPlayStore() },
+            onOpenPrivacyPolicy = { openExternalUrl(RootBeerRushGdxGame.PRIVACY_POLICY_URL) },
+            onFirstFrameRendered = { firstFrameRendered = true },
+        ).also { game = it }
+        initialize(gdxGame, config)
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            game?.invalidateSafeInsets()
+            view.onApplyWindowInsets(insets)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             configureEdgeToEdgeDarkSystemBars()
+            game?.invalidateSafeInsets()
         }
     }
 

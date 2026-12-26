@@ -85,4 +85,36 @@ class BonusRoundTest {
         assertEquals(BonusPhase.INTRO, sim.bonusRound.phase)
         assertFalse(sim.pickBonusCan(0))
     }
+
+    @Test
+    fun pauseAndResumeDuringBonusRoundFreezesTimerAndRestoresBonusPhase() {
+        val sim = enterBonusRound()
+        advanceToPicking(sim)
+        val timerBeforePause = sim.bonusRound.phaseTimer
+
+        sim.pauseGame()
+        assertEquals(GamePhase.PAUSED, sim.phase)
+
+        repeat(60) { sim.step(1f / 60f) }
+        assertEquals(GamePhase.PAUSED, sim.phase)
+        assertEquals(timerBeforePause, sim.bonusRound.phaseTimer, 0.0001f)
+
+        sim.resumeGame()
+        assertEquals(GamePhase.BONUS_ROUND, sim.phase)
+        sim.step(0.5f)
+        assertTrue(sim.bonusRound.phaseTimer < timerBeforePause)
+    }
+
+    @Test
+    fun startNewGameAfterBonusPauseResetsResumeTargetToPlaying() {
+        val sim = enterBonusRound()
+        sim.pauseGame()
+        assertEquals(GamePhase.PAUSED, sim.phase)
+
+        sim.startNewGame()
+        assertEquals(GamePhase.PLAYING, sim.phase)
+        sim.pauseGame()
+        sim.resumeGame()
+        assertEquals(GamePhase.PLAYING, sim.phase)
+    }
 }

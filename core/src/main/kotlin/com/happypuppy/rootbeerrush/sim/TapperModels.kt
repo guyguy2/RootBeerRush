@@ -138,15 +138,15 @@ sealed interface TapperEvent {
 }
 
 data class TapperHudSnapshot(
-    val phase: GamePhase,
-    val score: Int,
-    val highScore: Int,
-    val lives: Int,
-    val stageNumber: Int,
-    val venue: VenueTheme,
-    val patronsRemaining: Int,
-    val showTimer: Float,
-    val lifeLossReason: LifeLossReason,
-    val lastStageBonus: Int,
-    val isNewBest: Boolean,
+    var phase: GamePhase = GamePhase.READY,
+    var score: Int = 0,
+    var highScore: Int = 0,
+    var lives: Int = TapperSimulation.INITIAL_LIVES,
+    var stageNumber: Int = 1,
+    var venue: VenueTheme = VenueTheme.SALOON,
+    var patronsRemaining: Int = 0,
+    var showTimer: Float = 0f,
+    var lifeLossReason: LifeLossReason = LifeLossReason.NONE,
+    var lastStageBonus: Int = 0,
+    var isNewBest: Boolean = false,
 )

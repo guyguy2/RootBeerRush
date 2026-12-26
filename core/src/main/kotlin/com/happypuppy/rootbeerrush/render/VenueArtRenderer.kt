@@ -118,17 +118,18 @@ class VenueArtRenderer {
         worldW: Float,
         worldH: Float,
         animClock: Float,
+        reducedMotion: Boolean = false,
     ) {
         val pal = paletteFor(sim.stageConfig.venue)
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
         // Subtle darkening strip directly under HUD bar
-        shapes.color = Color(0f, 0f, 0f, 0.28f)
+        shapes.color = COLOR_HUD_STRIP
         shapes.rect(leftX, (bottomY + worldH) - PerspectiveMapper.HUD_HEIGHT - 14f, worldW, 14f)
 
         // Venue marquee pill on the upper back wall
-        shapes.color = Color(0.05f, 0.07f, 0.14f, 0.86f)
+        shapes.color = COLOR_MARQUEE_BG
         shapes.rect(256f, 446f, 448f, 26f)
         shapes.color = pal.neonPrimary
         shapes.rect(256f, 446f, 448f, 2f)
@@ -136,8 +137,8 @@ class VenueArtRenderer {
 
         // Stage show spotlights & dancers when a tip is active
         if (sim.showTimer > 0f) {
-            val beamAlpha = 0.24f + 0.08f * sin(animClock * 10f)
-            val sway = sin(animClock * 5.2f) * 44f
+            val beamAlpha = if (reducedMotion) 0.22f else 0.24f + 0.08f * sin(animClock * 10f)
+            val sway = if (reducedMotion) 0f else sin(animClock * 5.2f) * 44f
             shapes.color = scratchColor.set(pal.neonPrimary.r, pal.neonPrimary.g, pal.neonPrimary.b, beamAlpha)
             shapes.triangle(415f, 476f, 345f + sway, 412f, 460f + sway, 412f)
             shapes.color = scratchColor.set(pal.neonSecondary.r, pal.neonSecondary.g, pal.neonSecondary.b, beamAlpha)
@@ -145,7 +146,7 @@ class VenueArtRenderer {
 
             for (i in 0..2) {
                 val dx = 432f + i * 48f
-                val bounce = kotlin.math.abs(sin(animClock * 8f + i * 1.4f)) * 7f
+                val bounce = if (reducedMotion) 0f else kotlin.math.abs(sin(animClock * 8f + i * 1.4f)) * 7f
                 shapes.color = if (i == 1) pal.neonSecondary else pal.neonPrimary
                 shapes.circle(dx, 440f + bounce, 6.5f, 12)
                 shapes.rect(dx - 5.5f, 424f + bounce, 11f, 13f)
@@ -174,16 +175,16 @@ class VenueArtRenderer {
 
         // Active bar subtle floor highlight spanning bar + service aisle
         if (sim.bartender.barIndex == bar) {
-            shapes.color = Color(pal.neonSecondary.r, pal.neonSecondary.g, pal.neonSecondary.b, 0.12f)
+            shapes.color = scratchColor.set(pal.neonSecondary.r, pal.neonSecondary.g, pal.neonSecondary.b, 0.12f)
             shapes.rect(barLeft - 8f, floorY - 4f * scale, (aisleEnd - barLeft) + 12f, 58f * scale)
         }
 
         // Door threshold shadow & dark recessed opening anchored flush against left wall
         val doorRecessW = 38f * scale
         val doorRecessH = 62f * scale
-        shapes.color = Color(0.02f, 0.02f, 0.04f, 0.76f)
+        shapes.color = COLOR_DOOR_RECESS
         shapes.rect(wallLeftX - doorRecessW * 0.65f, floorY, doorRecessW, doorRecessH)
-        shapes.color = Color(0f, 0f, 0f, 0.45f)
+        shapes.color = COLOR_DOOR_SHADOW
         shapes.triangle(
             wallLeftX - doorRecessW * 0.65f, floorY,
             dx + 4f, floorY,
@@ -213,6 +214,7 @@ class VenueArtRenderer {
         bar: Int,
         sim: TapperSimulation,
         animClock: Float,
+        reducedMotion: Boolean = false,
     ) {
         val pal = paletteFor(sim.stageConfig.venue)
         val y = PerspectiveMapper.barY(bar)
@@ -238,7 +240,7 @@ class VenueArtRenderer {
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
         // 1. Soft floor contact shadow cast beneath the bar
-        shapes.color = Color(0f, 0f, 0f, 0.52f)
+        shapes.color = COLOR_BAR_SHADOW
         shapes.rect(frontL + 2f, floorY - 7f * scale, frontW + 4f, 8f * scale)
 
         // 2. Chunky vertical wood front fascia + plank grooves + kickplate plinth
@@ -257,7 +259,7 @@ class VenueArtRenderer {
         val railY = floorY + 7f * scale
         shapes.color = pal.railColor
         shapes.rect(frontL + 6f, railY, frontW - 12f, 2.8f * scale)
-        shapes.color = Color(1f, 1f, 1f, 0.35f)
+        shapes.color = COLOR_RAIL_SHINE
         shapes.rect(frontL + 8f, railY + 1.8f * scale, frontW - 16f, 1f * scale)
 
         // 4. Wide 3D high-angle perspective countertop trapezoid
@@ -274,7 +276,7 @@ class VenueArtRenderer {
         val midY = (frontY + backY) * 0.5f
         val midL = (frontL + backL) * 0.5f + 4f
         val midR = (frontR + backR) * 0.5f - 4f
-        shapes.color = Color(1f, 1f, 1f, 0.14f)
+        shapes.color = COLOR_COUNTER_SHEEN
         shapes.rect(midL, midY - 1.5f * scale, midR - midL, 3f * scale)
 
         // Rear subtle rim & crisp front beveled lip
@@ -288,7 +290,7 @@ class VenueArtRenderer {
         val pedW = 44f * scale
         val pedTopY = frontY - 2f * scale
         val pedH = (pedTopY - floorY).coerceAtLeast(10f * scale)
-        shapes.color = Color(0f, 0f, 0f, 0.48f)
+        shapes.color = COLOR_PEDESTAL_SHADOW
         shapes.rect(pedX + 2f, floorY - 6f * scale, pedW, 6f * scale)
         shapes.color = pal.pedestalWood
         shapes.rect(pedX, floorY, pedW, pedH)
@@ -298,11 +300,11 @@ class VenueArtRenderer {
         // 6. Tap station pulsing target halo around right-wall keg
         val kegCenterX = kx + 10f * scale
         val kegCenterY = frontY + 18f * scale
-        val pulse = 0.20f + 0.10f * sin(animClock * 4.5f + bar)
+        val pulse = if (reducedMotion) 0.24f else 0.20f + 0.10f * sin(animClock * 4.5f + bar)
         shapes.color = if (isBartenderBar) {
-            Color(pal.neonSecondary.r, pal.neonSecondary.g, pal.neonSecondary.b, 0.36f)
+            scratchColor.set(pal.neonSecondary.r, pal.neonSecondary.g, pal.neonSecondary.b, 0.36f)
         } else {
-            Color(pal.neonPrimary.r, pal.neonPrimary.g, pal.neonPrimary.b, pulse)
+            scratchColor.set(pal.neonPrimary.r, pal.neonPrimary.g, pal.neonPrimary.b, pulse)
         }
         shapes.circle(kegCenterX, kegCenterY, 28f * scale, 22)
 
@@ -322,5 +324,16 @@ class VenueArtRenderer {
         val h = 62f * scale
         val w = h * (kegTex.width.toFloat() / kegTex.height.toFloat())
         batch.draw(kegTex, kx - w * 0.28f, pedTopY, w, h)
+    }
+
+    companion object {
+        private val COLOR_HUD_STRIP = Color(0f, 0f, 0f, 0.28f)
+        private val COLOR_MARQUEE_BG = Color(0.05f, 0.07f, 0.14f, 0.86f)
+        private val COLOR_DOOR_RECESS = Color(0.02f, 0.02f, 0.04f, 0.76f)
+        private val COLOR_DOOR_SHADOW = Color(0f, 0f, 0f, 0.45f)
+        private val COLOR_BAR_SHADOW = Color(0f, 0f, 0f, 0.52f)
+        private val COLOR_RAIL_SHINE = Color(1f, 1f, 1f, 0.35f)
+        private val COLOR_COUNTER_SHEEN = Color(1f, 1f, 1f, 0.14f)
+        private val COLOR_PEDESTAL_SHADOW = Color(0f, 0f, 0f, 0.48f)
     }
 }

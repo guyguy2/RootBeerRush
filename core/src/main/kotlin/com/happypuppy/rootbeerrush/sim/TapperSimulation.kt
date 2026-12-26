@@ -94,6 +94,7 @@ class TapperSimulation(
     private var nextExtraLifeScore = 20_000
     private var pourHeldTime = 0f
     private var queuedQuickPourRelease = false
+    private var phaseBeforePause: GamePhase = GamePhase.PLAYING
     private val pendingEvents = ArrayList<TapperEvent>(16)
 
     val patronsRemaining: Int
@@ -105,37 +106,47 @@ class TapperSimulation(
         }
     }
 
+    fun resetHighScore() {
+        highScore = 0
+        isNewBest = false
+    }
+
     fun drainEvents(out: MutableList<TapperEvent>) {
         if (pendingEvents.isEmpty()) return
         out.addAll(pendingEvents)
         pendingEvents.clear()
     }
 
-    fun hudSnapshot(): TapperHudSnapshot = TapperHudSnapshot(
-        phase = phase,
-        score = score,
-        highScore = highScore,
-        lives = lives,
-        stageNumber = stageNumber,
-        venue = stageConfig.venue,
-        patronsRemaining = patronsRemaining,
-        showTimer = showTimer,
-        lifeLossReason = lifeLossReason,
-        lastStageBonus = lastStageBonus,
-        isNewBest = isNewBest,
-    )
+    fun fillHudSnapshot(out: TapperHudSnapshot): TapperHudSnapshot {
+        out.phase = phase
+        out.score = score
+        out.highScore = highScore
+        out.lives = lives
+        out.stageNumber = stageNumber
+        out.venue = stageConfig.venue
+        out.patronsRemaining = patronsRemaining
+        out.showTimer = showTimer
+        out.lifeLossReason = lifeLossReason
+        out.lastStageBonus = lastStageBonus
+        out.isNewBest = isNewBest
+        return out
+    }
+
+    fun hudSnapshot(): TapperHudSnapshot = fillHudSnapshot(TapperHudSnapshot())
 
     fun startNewGame() {
         score = 0
         isNewBest = false
         lives = INITIAL_LIVES
         nextExtraLifeScore = 20_000
+        phaseBeforePause = GamePhase.PLAYING
         loadStage(1, resetPatronsExited = true)
         phase = GamePhase.PLAYING
     }
 
     fun pauseGame() {
-        if (phase == GamePhase.PLAYING) {
+        if (phase == GamePhase.PLAYING || phase == GamePhase.BONUS_ROUND) {
+            phaseBeforePause = phase
             bartender.isPouring = false
             bartender.pourProgress = 0f
             bartender.moveDirX = 0f
@@ -146,11 +157,12 @@ class TapperSimulation(
 
     fun resumeGame() {
         if (phase == GamePhase.PAUSED) {
-            phase = GamePhase.PLAYING
+            phase = phaseBeforePause
         }
     }
 
     fun returnToTitle() {
+        phaseBeforePause = GamePhase.PLAYING
         loadStage(1, resetPatronsExited = true)
         phase = GamePhase.READY
     }

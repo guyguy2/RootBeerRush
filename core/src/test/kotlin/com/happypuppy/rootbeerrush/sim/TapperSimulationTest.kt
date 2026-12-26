@@ -321,6 +321,31 @@ class TapperSimulationTest {
     }
 
     @Test
+    fun resetHighScoreWhilePausedPreservesActiveRun() {
+        val sim = newSim(highScore = 100)
+        // Clear stage 1 to advance into stage 2 with non-zero score and new best
+        sim.setPatronsExitedForTest(exited = sim.stageConfig.totalPatrons)
+        sim.step(1f / 60f)
+        stepSeconds(sim, TapperSimulation.STAGE_CLEAR_DELAY_SEC + 0.1f)
+        assertEquals(2, sim.stageNumber)
+        assertTrue(sim.score > 100)
+        assertTrue(sim.isNewBest)
+        val scoreBeforeReset = sim.score
+        val livesBeforeReset = sim.lives
+
+        sim.pauseGame()
+        assertEquals(GamePhase.PAUSED, sim.phase)
+
+        sim.resetHighScore()
+        assertEquals(0, sim.highScore)
+        assertFalse(sim.isNewBest)
+        assertEquals(GamePhase.PAUSED, sim.phase)
+        assertEquals(2, sim.stageNumber)
+        assertEquals(scoreBeforeReset, sim.score)
+        assertEquals(livesBeforeReset, sim.lives)
+    }
+
+    @Test
     fun venueCatalogEscalatesAcrossFourVenuesAndLoops() {
         assertEquals(VenueTheme.SALOON, VenueCatalog.forStage(1).venue)
         assertEquals(VenueTheme.SALOON, VenueCatalog.forStage(2).venue)

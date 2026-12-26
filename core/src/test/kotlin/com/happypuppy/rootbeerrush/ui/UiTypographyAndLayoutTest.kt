@@ -206,6 +206,7 @@ class UiTypographyAndLayoutTest {
             Triple(l.controlsRow, "TOUCH CONTROLS", ControlMode.DIRECT_TOUCH.label),
             Triple(l.controlsRow, "TOUCH CONTROLS", ControlMode.CLASSIC_PAD.label),
             Triple(l.reducedMotionRow, "REDUCED MOTION", "OFF"),
+            Triple(l.reducedMotionRow, "REDUCED MOTION", "ON (SYSTEM)"),
         )
         for ((row, label, value) in rows) {
             val labelBox = leftBox(label, row.x + SettingsModalLayout.ROW_TEXT_INSET, row.centerY, UiTypography.SETTINGS_ROW)

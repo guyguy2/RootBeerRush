@@ -25,6 +25,12 @@ class IOSLauncher : IOSApplication.Delegate() {
     internal var iosApplication: IOSApplication? = null
         private set
 
+    private var game: RootBeerRushGdxGame? = null
+
+    internal fun invalidateSafeInsets() {
+        game?.invalidateSafeInsets()
+    }
+
     private var lightImpact: UIImpactFeedbackGenerator? = null
     private var mediumImpact: UIImpactFeedbackGenerator? = null
     private var heavyImpact: UIImpactFeedbackGenerator? = null
@@ -50,14 +56,15 @@ class IOSLauncher : IOSApplication.Delegate() {
             systemReducedMotionProvider = { readSystemReducedMotion() },
             storeLabel = APP_STORE_LABEL,
         )
+        val gdxGame = RootBeerRushGdxGame(
+            buildInfo = buildInfo,
+            onRateApp = { openRateApp() },
+            onOpenPrivacyPolicy = { openExternalUrl(RootBeerRushGdxGame.PRIVACY_POLICY_URL) },
+            safeInsetsPxProvider = { out -> readSafeAreaInsets(out) },
+            onHapticTap = { durationMs -> triggerHaptic(durationMs) },
+        ).also { game = it }
         return IOSApplication(
-            RootBeerRushGdxGame(
-                buildInfo = buildInfo,
-                onRateApp = { openRateApp() },
-                onOpenPrivacyPolicy = { openExternalUrl(RootBeerRushGdxGame.PRIVACY_POLICY_URL) },
-                safeInsetsPxProvider = { out -> readSafeAreaInsets(out) },
-                onHapticTap = { durationMs -> triggerHaptic(durationMs) },
-            ),
+            gdxGame,
             config,
         ).also { iosApplication = it }
     }

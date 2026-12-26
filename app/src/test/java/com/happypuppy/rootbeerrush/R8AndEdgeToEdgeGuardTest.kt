@@ -68,4 +68,20 @@ class R8AndEdgeToEdgeGuardTest {
             !stylesV35Xml.contains("android:navigationBarColor"),
         )
     }
+
+    @Test
+    fun manifestDeclaresGameCategoryAndSmallestScreenSizeForAndroid16LargeScreens() {
+        val manifestFile = File(resolveAppDir(), "src/main/AndroidManifest.xml")
+        assertTrue("AndroidManifest.xml must exist", manifestFile.exists())
+        val manifestXml = manifestFile.readText()
+
+        assertTrue(
+            "AndroidManifest.xml must declare android:appCategory=\"game\" on <application>",
+            manifestXml.contains("android:appCategory=\"game\""),
+        )
+        assertTrue(
+            "AndroidManifest.xml must include smallestScreenSize in android:configChanges",
+            manifestXml.contains("smallestScreenSize"),
+        )
+    }
 }

@@ -15,19 +15,19 @@ data class GameSettings(
 /**
  * Corruption-safe persistence wrapper over libGDX Preferences.
  */
-class GameRepository {
+class GameRepository : HighScoreStore {
     private val prefs: Preferences by lazy {
         Gdx.app.getPreferences(PREFS_NAME)
     }
 
-    fun loadHighScore(): Int =
+    override fun loadHighScore(): Int =
         try {
             prefs.getInteger(KEY_HIGH_SCORE, 0).coerceAtLeast(0)
         } catch (_: Exception) {
             0
         }
 
-    fun saveHighScore(score: Int) {
+    override fun saveHighScore(score: Int) {
         try {
             prefs.putInteger(KEY_HIGH_SCORE, score.coerceAtLeast(0))
             prefs.flush()

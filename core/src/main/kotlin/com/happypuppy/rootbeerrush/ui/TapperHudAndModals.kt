@@ -63,6 +63,14 @@ class TapperHudAndModals(
         private set
 
     var settings: GameSettings = GameSettings()
+    var systemReducedMotion: Boolean = buildInfo.systemReducedMotion
+
+    private var cachedScore: Int = -1
+    private var cachedScoreText: String = "SCORE 0"
+    private var cachedBest: Int = -1
+    private var cachedBestText: String = "BEST 0"
+    private var cachedStage: Int = -1
+    private var cachedStageText: String = "STAGE 1"
 
     private var leftX = 0f
     private var bottomY = 0f
@@ -89,8 +97,9 @@ class TapperHudAndModals(
         }
     }
 
-    // Dynamic safe-inset-dependent HUD pause button hit rectangle
+    // Dynamic safe-inset-dependent HUD pause button hit rectangle (>= 64x64u) and visual rect
     private val pauseBtnRect = HitRect()
+    private val pauseBtnVisualRect = HitRect()
 
     val hasModalOpen: Boolean
         get() = activeSheet != ActiveSheet.NONE
@@ -153,39 +162,58 @@ class TapperHudAndModals(
             }
         }
 
-        // Pause button (Tier 1 icon-only >= 48x48 virtual units)
+        // Pause button (Tier 1 icon-only: >= 64x64u hit target, 64x48u visual pill centered in HUD)
         pauseBtnRect.set(
             safeRight - HudBarLayout.PAUSE_BTN_W,
-            hudY + 4f,
+            hudY + UiTypography.HUD_HEIGHT - HudBarLayout.PAUSE_BTN_H,
             HudBarLayout.PAUSE_BTN_W,
             HudBarLayout.PAUSE_BTN_H,
         )
+        pauseBtnVisualRect.set(
+            safeRight - HudBarLayout.PAUSE_BTN_W,
+            hudY + (UiTypography.HUD_HEIGHT - HudBarLayout.PAUSE_VISUAL_H) * 0.5f,
+            HudBarLayout.PAUSE_BTN_W,
+            HudBarLayout.PAUSE_VISUAL_H,
+        )
         if (snap.phase == GamePhase.PLAYING || snap.phase == GamePhase.BONUS_ROUND) {
-            GameUiPrimitives.drawButtonFilled(shapes, pauseBtnRect, GameUiPalette.SURFACE_ELEVATED, 10f)
+            GameUiPrimitives.drawButtonFilled(shapes, pauseBtnVisualRect, GameUiPalette.SURFACE_ELEVATED, 10f)
             TapperUiIcons.drawPauseIcon(
                 shapes,
-                pauseBtnRect.x + pauseBtnRect.w * 0.5f,
-                pauseBtnRect.y + pauseBtnRect.h * 0.5f,
+                pauseBtnVisualRect.x + pauseBtnVisualRect.w * 0.5f,
+                pauseBtnVisualRect.y + pauseBtnVisualRect.h * 0.5f,
                 GameUiPalette.TEXT_PRIMARY,
                 scale = 1.0f,
             )
         }
         shapes.end()
 
+        if (snap.score != cachedScore) {
+            cachedScore = snap.score
+            cachedScoreText = "SCORE ${snap.score}"
+        }
+        if (snap.highScore != cachedBest) {
+            cachedBest = snap.highScore
+            cachedBestText = "BEST ${snap.highScore}"
+        }
+        if (snap.stageNumber != cachedStage) {
+            cachedStage = snap.stageNumber
+            cachedStageText = "STAGE ${snap.stageNumber}"
+        }
+
         batch.begin()
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
-            "SCORE ${snap.score}",
+            cachedScoreText,
             safeLeft, hudY + 28f, UiTypography.HUD_SCORE, GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
-            "BEST ${snap.highScore}",
+            cachedBestText,
             safeLeft + HudBarLayout.BEST_OFFSET_X, hudY + 28f, UiTypography.HUD_META, GameUiPalette.TEXT_SECONDARY,
         )
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
-            "STAGE ${snap.stageNumber}",
+            cachedStageText,
             HudBarLayout.STAGE_X, hudY + 28f, UiTypography.HUD_META, GameUiPalette.ACCENT_PRIMARY,
         )
         batch.end()
@@ -237,10 +265,12 @@ class TapperHudAndModals(
                         onUiClick()
                     }
                     l.reducedMotionRow.contains(wx, wy) -> {
-                        val next = settings.copy(reducedMotion = !settings.reducedMotion)
-                        settings = next
-                        onUpdateSettings(next)
-                        onUiClick()
+                        if (ReducedMotionUiState.canToggle(systemReducedMotion)) {
+                            val next = settings.copy(reducedMotion = !settings.reducedMotion)
+                            settings = next
+                            onUpdateSettings(next)
+                            onUiClick()
+                        }
                     }
                     l.resetBestBtn.contains(wx, wy) -> {
                         onUiClick()
@@ -546,36 +576,38 @@ class TapperHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, l.aboutBtn, GameUiPalette.SURFACE_ELEVATED, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, l.doneBtn, GameUiPalette.ACCENT_PRIMARY, 12f)
 
-        val iconX = l.soundRow.x + SettingsModalLayout.ROW_ICON_OFFSET
+        val effectiveReducedMotion = ReducedMotionUiState.isEffective(settings.reducedMotion, systemReducedMotion)
+        val reducedMotionValue = ReducedMotionUiState.displayValue(settings.reducedMotion, systemReducedMotion)
+
         TapperUiIcons.drawSpeakerIcon(
-            shapes, iconX, l.soundRow.centerY,
+            shapes, l.soundRow.x + SettingsModalLayout.ROW_ICON_OFFSET, l.soundRow.centerY,
             if (settings.soundEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
             muted = !settings.soundEnabled,
             scale = 1.05f,
         )
         TapperUiIcons.drawMusicNoteIcon(
-            shapes, iconX, l.musicRow.centerY,
+            shapes, l.musicRow.x + SettingsModalLayout.ROW_ICON_OFFSET, l.musicRow.centerY,
             if (settings.musicEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
             muted = !settings.musicEnabled,
             scale = 1.05f,
         )
         TapperUiIcons.drawHapticsIcon(
-            shapes, iconX, l.hapticsRow.centerY,
+            shapes, l.hapticsRow.x + SettingsModalLayout.ROW_ICON_OFFSET, l.hapticsRow.centerY,
             if (settings.hapticsEnabled) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
             GameUiPalette.SURFACE_ELEVATED,
             muted = !settings.hapticsEnabled,
             scale = 1.05f,
         )
         TapperUiIcons.drawGamepadIcon(
-            shapes, iconX, l.controlsRow.centerY,
+            shapes, l.controlsRow.x + SettingsModalLayout.ROW_ICON_OFFSET, l.controlsRow.centerY,
             GameUiPalette.ACCENT_PRIMARY,
             GameUiPalette.SURFACE_ELEVATED,
             scale = 1.05f,
         )
         TapperUiIcons.drawMotionIcon(
-            shapes, iconX, l.reducedMotionRow.centerY,
-            if (settings.reducedMotion) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
-            reduced = settings.reducedMotion,
+            shapes, l.reducedMotionRow.x + SettingsModalLayout.ROW_ICON_OFFSET, l.reducedMotionRow.centerY,
+            if (effectiveReducedMotion) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            reduced = effectiveReducedMotion,
             scale = 1.05f,
         )
         TapperUiIcons.drawInfoIcon(
@@ -595,7 +627,7 @@ class TapperHudAndModals(
         drawToggleRowText(batch, font, layout, l.musicRow, "ARCADE MUSIC", if (settings.musicEnabled) "ON" else "OFF", settings.musicEnabled)
         drawToggleRowText(batch, font, layout, l.hapticsRow, "HAPTIC FEEDBACK", if (settings.hapticsEnabled) "ON" else "OFF", settings.hapticsEnabled)
         drawToggleRowText(batch, font, layout, l.controlsRow, "TOUCH CONTROLS", settings.controlMode.label, true)
-        drawToggleRowText(batch, font, layout, l.reducedMotionRow, "REDUCED MOTION", if (settings.reducedMotion) "ON" else "OFF", settings.reducedMotion)
+        drawToggleRowText(batch, font, layout, l.reducedMotionRow, "REDUCED MOTION", reducedMotionValue, effectiveReducedMotion)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET HIGH SCORE", l.resetBestBtn.centerX, l.resetBestBtn.centerY, UiTypography.SETTINGS_ACTION, GameUiPalette.ACCENT_DANGER)
         GameUiPrimitives.drawLeftText(

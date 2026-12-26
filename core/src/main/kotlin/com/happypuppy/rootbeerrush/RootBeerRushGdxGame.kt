@@ -14,6 +14,7 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport
 import com.happypuppy.rootbeerrush.audio.TapperAudioController
 import com.happypuppy.rootbeerrush.data.GameRepository
 import com.happypuppy.rootbeerrush.data.GameSettings
+import com.happypuppy.rootbeerrush.data.HighScorePersistenceTracker
 import com.happypuppy.rootbeerrush.input.TapperInputController
 import com.happypuppy.rootbeerrush.render.PerspectiveMapper
 import com.happypuppy.rootbeerrush.render.TapperRenderer
@@ -21,6 +22,7 @@ import com.happypuppy.rootbeerrush.render.TapperSprites
 import com.happypuppy.rootbeerrush.sim.GamePhase
 import com.happypuppy.rootbeerrush.sim.TapperEngine
 import com.happypuppy.rootbeerrush.sim.TapperEvent
+import com.happypuppy.rootbeerrush.sim.TapperHudSnapshot
 import com.happypuppy.rootbeerrush.sim.TapperSimulation
 import com.happypuppy.rootbeerrush.ui.ActiveSheet
 import com.happypuppy.rootbeerrush.ui.AppBuildInfo
@@ -46,6 +48,7 @@ class RootBeerRushGdxGame(
     private lateinit var layout: GlyphLayout
 
     private lateinit var repository: GameRepository
+    private lateinit var highScoreTracker: HighScorePersistenceTracker
     private lateinit var simulation: TapperSimulation
     private lateinit var engine: TapperEngine
     private lateinit var sprites: TapperSprites
@@ -58,14 +61,21 @@ class RootBeerRushGdxGame(
     private val frameEvents = ArrayList<TapperEvent>(16)
     private val shakeOffset = FloatArray(2)
     private val scratchInsets = SafeInsets()
+    private val scratchHudSnapshot = TapperHudSnapshot()
     private var visibleLeftX = 0f
     private var visibleBottomY = 0f
     private var lastSafeLeftWorld = -1f
     private var lastSafeRightWorld = -1f
     private var lastSafeTopWorld = -1f
-    private var savedBestScore = 0
+    private var lastSafeBottomWorld = -1f
+    @Volatile
+    private var safeInsetsDirty = true
     private var systemReducedMotion = buildInfo.systemReducedMotion
     private var firstFrameNotified = false
+
+    fun invalidateSafeInsets() {
+        safeInsetsDirty = true
+    }
 
     override fun create() {
         camera = OrthographicCamera()
@@ -90,11 +100,11 @@ class RootBeerRushGdxGame(
         layout = GlyphLayout()
 
         repository = GameRepository()
-        savedBestScore = repository.loadHighScore()
+        highScoreTracker = HighScorePersistenceTracker(repository)
         val savedSettings = repository.loadSettings()
         systemReducedMotion = buildInfo.systemReducedMotionProvider()
 
-        simulation = TapperSimulation(initialHighScore = savedBestScore)
+        simulation = TapperSimulation(initialHighScore = highScoreTracker.savedBestScore)
         engine = TapperEngine(simulation)
         sprites = TapperSprites()
         renderer = TapperRenderer(sprites)
@@ -119,30 +129,30 @@ class RootBeerRushGdxGame(
             onPauseGame = {
                 inputController.clearActivePointers()
                 simulation.pauseGame()
+                highScoreTracker.flushIfDirty()
                 audio.stopAll()
             },
             onRestartGame = {
                 inputController.clearActivePointers()
+                highScoreTracker.flushIfDirty()
                 simulation.startNewGame()
             },
             onReturnToTitle = {
                 inputController.clearActivePointers()
+                highScoreTracker.flushIfDirty()
                 simulation.returnToTitle()
             },
             onUpdateSettings = { next -> applySettings(next) },
             onResetHighScore = {
-                savedBestScore = 0
-                repository.saveHighScore(0)
-                simulation = TapperSimulation(initialHighScore = 0)
-                engine = TapperEngine(simulation)
-                // Rebind inputController by restarting clean to READY if high score cleared
-                Gdx.input.inputProcessor = createInputController().also { inputController = it }
+                highScoreTracker.resetHighScore()
+                simulation.resetHighScore()
             },
             onRateApp = onRateApp,
             onOpenPrivacyPolicy = onOpenPrivacyPolicy,
             onUiClick = { audio.playUiClick() },
         ).apply {
             settings = savedSettings
+            systemReducedMotion = this@RootBeerRushGdxGame.systemReducedMotion
         }
 
         inputController = createInputController()
@@ -189,6 +199,7 @@ class RootBeerRushGdxGame(
             GamePhase.PLAYING, GamePhase.BONUS_ROUND -> {
                 inputController.clearActivePointers()
                 simulation.pauseGame()
+                highScoreTracker.flushIfDirty()
                 audio.stopAll()
             }
             GamePhase.PAUSED -> {
@@ -227,25 +238,31 @@ class RootBeerRushGdxGame(
         val safeLeftWorld: Float
         val safeRightWorld: Float
         val safeTopWorld: Float
+        val safeBottomWorld: Float
         if (provider != null) {
             provider(scratchInsets)
             safeLeftWorld = scratchInsets.left * scaleX
             safeRightWorld = scratchInsets.right * scaleX
             safeTopWorld = scratchInsets.top * scaleY
+            safeBottomWorld = scratchInsets.bottom * scaleY
         } else {
             safeLeftWorld = Gdx.graphics.safeInsetLeft.toFloat() * scaleX
             safeRightWorld = Gdx.graphics.safeInsetRight.toFloat() * scaleX
             safeTopWorld = Gdx.graphics.safeInsetTop.toFloat() * scaleY
+            safeBottomWorld = Gdx.graphics.safeInsetBottom.toFloat() * scaleY
         }
+        safeInsetsDirty = false
         if (safeLeftWorld == lastSafeLeftWorld &&
             safeRightWorld == lastSafeRightWorld &&
-            safeTopWorld == lastSafeTopWorld
+            safeTopWorld == lastSafeTopWorld &&
+            safeBottomWorld == lastSafeBottomWorld
         ) {
             return
         }
         lastSafeLeftWorld = safeLeftWorld
         lastSafeRightWorld = safeRightWorld
         lastSafeTopWorld = safeTopWorld
+        lastSafeBottomWorld = safeBottomWorld
         hudAndModals.updateViewportBounds(
             visibleLeftX = visibleLeftX,
             visibleBottomY = visibleBottomY,
@@ -255,15 +272,29 @@ class RootBeerRushGdxGame(
             safeRight = safeRightWorld,
             safeTop = safeTopWorld,
         )
+        if (::inputController.isInitialized) {
+            inputController.updateViewportBounds(
+                visibleLeftX = visibleLeftX,
+                visibleBottomY = visibleBottomY,
+                worldW = viewport.worldWidth,
+                worldH = viewport.worldHeight,
+                safeLeft = safeLeftWorld,
+                safeRight = safeRightWorld,
+                safeBottom = safeBottomWorld,
+            )
+        }
     }
 
     override fun resize(width: Int, height: Int) {
         lastSafeLeftWorld = -1f
+        safeInsetsDirty = true
         applyEdgeToEdgeViewport(width, height)
     }
 
     override fun render() {
-        applySafeInsets()
+        if (safeInsetsDirty) {
+            applySafeInsets()
+        }
         val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, 0.05f)
         val effectiveReducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
 
@@ -283,10 +314,7 @@ class RootBeerRushGdxGame(
         }
         audio.updateMusicForPhase(simulation.phase, hudAndModals.hasModalOpen || startupSplash.isActive)
 
-        if (simulation.highScore > savedBestScore) {
-            savedBestScore = simulation.highScore
-            repository.saveHighScore(savedBestScore)
-        }
+        highScoreTracker.onFrame(simulation.highScore, simulation.phase)
 
         if (!startupSplash.isActive) {
             renderer.updateVfx(rawDt, effectiveReducedMotion)
@@ -325,6 +353,7 @@ class RootBeerRushGdxGame(
                 bottomY = visibleBottomY,
                 worldW = viewport.worldWidth,
                 worldH = viewport.worldHeight,
+                reducedMotion = effectiveReducedMotion,
             )
 
             inputController.renderClassicPadOverlay(shapes, batch, font, layout)
@@ -335,7 +364,7 @@ class RootBeerRushGdxGame(
             shapes.projectionMatrix = camera.combined
             batch.projectionMatrix = camera.combined
 
-            hudAndModals.render(shapes, batch, font, layout, simulation.hudSnapshot())
+            hudAndModals.render(shapes, batch, font, layout, simulation.fillHudSnapshot(scratchHudSnapshot))
         }
 
         if (startupSplash.isActive) {
@@ -364,18 +393,22 @@ class RootBeerRushGdxGame(
 
     override fun pause() {
         inputController.clearActivePointers()
-        if (simulation.phase == GamePhase.PLAYING) {
+        if (simulation.phase == GamePhase.PLAYING || simulation.phase == GamePhase.BONUS_ROUND) {
             simulation.pauseGame()
         }
+        highScoreTracker.flushIfDirty()
         audio.stopAll()
     }
 
     override fun resume() {
         systemReducedMotion = buildInfo.systemReducedMotionProvider()
+        hudAndModals.systemReducedMotion = systemReducedMotion
         audio.reducedMotion = hudAndModals.settings.reducedMotion || systemReducedMotion
+        safeInsetsDirty = true
     }
 
     override fun dispose() {
+        highScoreTracker.flushIfDirty()
         shapes.dispose()
         batch.dispose()
         font.dispose()

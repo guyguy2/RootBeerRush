@@ -14,6 +14,7 @@ import com.happypuppy.rootbeerrush.sim.BonusPhase
 import com.happypuppy.rootbeerrush.sim.ControlMode
 import com.happypuppy.rootbeerrush.sim.GamePhase
 import com.happypuppy.rootbeerrush.sim.TapperSimulation
+import com.happypuppy.rootbeerrush.ui.ClassicPadGeometry
 import com.happypuppy.rootbeerrush.ui.ClassicPadLayout
 import com.happypuppy.rootbeerrush.ui.GameUiPalette
 import com.happypuppy.rootbeerrush.ui.GameUiPrimitives
@@ -47,14 +48,8 @@ class TapperInputController(
     private var padMovePointer = -1
     private var padDirX = 0f
 
-    // Classic Arcade Pad geometry (shared with pure-Kotlin ClassicPadLayout)
-    private val padUp = ClassicPadLayout.padUp
-    private val padDown = ClassicPadLayout.padDown
-    private val padLeft = ClassicPadLayout.padLeft
-    private val padRight = ClassicPadLayout.padRight
-    private val pourBtnCenterX = 870f
-    private val pourBtnCenterY = 104f
-    private val pourBtnRadius = 46f
+    // Classic Arcade Pad geometry (dynamically anchored to viewport bounds & safe insets)
+    private var padGeometry: ClassicPadGeometry = ClassicPadLayout.defaultGeometry
 
     private val padBgColor = Color(0.07f, 0.10f, 0.19f, 0.72f)
     private val padActiveColor = Color(0.13f, 0.83f, 0.93f, 0.45f)
@@ -65,6 +60,26 @@ class TapperInputController(
     private var leftKeyHeld = false
     private var rightKeyHeld = false
 
+    fun updateViewportBounds(
+        visibleLeftX: Float,
+        visibleBottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeLeft: Float = 0f,
+        safeRight: Float = 0f,
+        safeBottom: Float = 0f,
+    ) {
+        padGeometry = ClassicPadLayout.compute(
+            visibleLeftX = visibleLeftX,
+            visibleBottomY = visibleBottomY,
+            worldW = worldW,
+            worldH = worldH,
+            safeLeft = safeLeft,
+            safeRight = safeRight,
+            safeBottom = safeBottom,
+        )
+    }
+
     fun renderClassicPadOverlay(
         shapes: ShapeRenderer,
         batch: SpriteBatch,
@@ -74,6 +89,14 @@ class TapperInputController(
         if (controlMode != ControlMode.CLASSIC_PAD || sim.phase != GamePhase.PLAYING || ui.hasModalOpen) {
             return
         }
+        val padUp = padGeometry.padUp
+        val padDown = padGeometry.padDown
+        val padLeft = padGeometry.padLeft
+        val padRight = padGeometry.padRight
+        val pourBtnCenterX = padGeometry.pourCenterX
+        val pourBtnCenterY = padGeometry.pourCenterY
+        val pourBtnRadius = padGeometry.pourRadius
+
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
@@ -156,28 +179,28 @@ class TapperInputController(
 
         // 3. Gameplay input
         if (controlMode == ControlMode.CLASSIC_PAD) {
-            val dx = wx - pourBtnCenterX
-            val dy = wy - pourBtnCenterY
-            if (dx * dx + dy * dy <= (pourBtnRadius + 10f) * (pourBtnRadius + 10f)) {
+            val dx = wx - padGeometry.pourCenterX
+            val dy = wy - padGeometry.pourCenterY
+            if (dx * dx + dy * dy <= padGeometry.pourHitRadius * padGeometry.pourHitRadius) {
                 pourPointer = pointer
                 sim.beginPour()
                 return true
             }
-            if (padUp.contains(wx, wy)) {
+            if (padGeometry.padUp.contains(wx, wy)) {
                 sim.moveBar(-1)
                 return true
             }
-            if (padDown.contains(wx, wy)) {
+            if (padGeometry.padDown.contains(wx, wy)) {
                 sim.moveBar(1)
                 return true
             }
-            if (padLeft.contains(wx, wy)) {
+            if (padGeometry.padLeft.contains(wx, wy)) {
                 padMovePointer = pointer
                 padDirX = -1f
                 sim.setRunDirection(-1f)
                 return true
             }
-            if (padRight.contains(wx, wy)) {
+            if (padGeometry.padRight.contains(wx, wy)) {
                 padMovePointer = pointer
                 padDirX = 1f
                 sim.setRunDirection(1f)
@@ -215,8 +238,8 @@ class TapperInputController(
 
         if (controlMode == ControlMode.CLASSIC_PAD && pointer == padMovePointer) {
             padDirX = when {
-                padLeft.contains(wx, wy) -> -1f
-                padRight.contains(wx, wy) -> 1f
+                padGeometry.padLeft.contains(wx, wy) -> -1f
+                padGeometry.padRight.contains(wx, wy) -> 1f
                 else -> 0f
             }
             sim.setRunDirection(padDirX)
